@@ -16,8 +16,6 @@ const scrollTop = () => window.scrollTo({top:0,behavior:'smooth'});
 const dmy = s => s ? s.split('-').reverse().join('.') : '';
 /* иконка Lucide из спрайта в index.html */
 const ico = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-/* тема интерфейса из настроек (auto — по системе) */
-try{ const t=localStorage.getItem('theme'); if(t==='light'||t==='dark') document.documentElement.dataset.theme=t; }catch(e){}
 
 /* ===== состояние ===== */
 let ME={auth:false}, C=null, P=null, D=null, L=null, VIEW={name:'dash'}, EX=null, SEARCH='';
@@ -110,108 +108,27 @@ async function boot(){
   if(!ME.auth){ renderAuth(); return; }
   document.body.classList.remove('authmode');
   [C,P,D,L]=await Promise.all([api("/api/content"),api("/api/progress"),api("/api/dashboard"),api("/api/my-learning")]);
-  buildNav(); renderActions();
+  $('#userbar').innerHTML=`
+    <button class="bell" id="btn-bell" title="Уведомления" aria-label="Уведомления">${ico('bell')}${D.unread?`<i>${D.unread}</i>`:''}</button>
+    <span class="who"><b>${esc(ME.user.full_name)}</b><span>${esc(ME.user.role||'должность не указана')} · ${esc(ME.user.org)}</span></span>
+    <button class="linkbtn" id="btn-out">Выйти</button>`;
+  $('#btn-out').onclick=async()=>{await api('/api/logout',{});location.reload();};
+  $('#btn-bell').onclick=()=>go({name:'notifs'});
+  if(!ME.user.is_org_admin) $$('[data-view="chief"]').forEach(t=>t.style.display='none');
+  if(!ME.user.is_region_admin) $$('[data-view="region"]').forEach(t=>t.style.display='none');
   VIEW={name:'dash'}; render();
 }
 async function refresh(){ [P,D,L]=await Promise.all([api("/api/progress"),api("/api/dashboard"),api("/api/my-learning")]);
-  renderActions(); }
-
-/* ===== каркас: боковое меню и шапка ===== */
-/* Разделы показываются по правам: org — руководитель организации, region — руководитель области. */
-const NAV=[
-  {sec:'Обучение',items:[
-    {id:'dash',label:'Главная',icon:'house'},
-    {id:'learning',label:'Моё обучение',icon:'book-open'},
-    {id:'catalog',label:'Каталог курсов',icon:'graduation-cap'},
-    {id:'drill',label:'Тестирование',icon:'clipboard-check'},
-    {id:'favorites',label:'Избранное',icon:'star'},
-    {id:'certs',label:'Сертификаты',icon:'award'}]},
-  {sec:'Ресурсы',items:[{id:'about',label:'База знаний НПА',icon:'scale'}]},
-  {sec:'Управление',items:[
-    {id:'chief',label:'Кабинет руководителя',icon:'building-2',need:'org'},
-    {id:'staff',label:'Сотрудники',icon:'users',need:'org'},
-    {id:'analytics',label:'Аналитика',icon:'chart-no-axes-column',need:'org'},
-    {id:'admin',label:'Назначение обучения',icon:'list-checks',need:'org'},
-    {id:'billing',label:'Подписка',icon:'credit-card',need:'org'},
-    {id:'region',label:'Сводка по области',icon:'landmark',need:'region'}]}];
-const NAV_OF={direction:'catalog',course:'catalog',lesson:'catalog',cert:'certs'};   /* вложенные экраны подсвечивают родителя */
-const NICON={assigned:'pin',due_soon:'hourglass',overdue:'triangle-alert',result:'chart-no-axes-column',certificate:'award',cert_expiring:'clock',repeat:'repeat'};
-const navItem=i=>`<button class="sb-item" data-nav="${i.id}" title="${i.label}">${ico(i.icon)}<span class="sb-label">${i.label}</span></button>`;
-function buildNav(){
-  const u=ME.user, can=i=>!i.need||(i.need==='org'?u.is_org_admin:u.is_region_admin);
-  $('#sb-nav').innerHTML=NAV.map(s=>{ const it=s.items.filter(can);
-    return it.length?`<div class="sb-sec">${s.sec}</div>${it.map(navItem).join('')}`:''; }).join('');
-  $('#sb-foot').innerHTML=navItem({id:'settings',label:'Настройки',icon:'settings'});
-  $$('[data-nav]').forEach(b=>b.onclick=()=>{ stopExam(); go({name:b.dataset.nav}); });
-}
-function markNav(){
-  const id=SEARCH.trim().length>1?null:(NAV_OF[VIEW.name]||VIEW.name);
-  $$('.sb-item').forEach(b=>{ if(b.dataset.nav===id) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
-}
-const initials=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();
-const shortName=n=>{ const w=String(n||'').trim().split(/\s+/); return w.length>1?`${w[0]} ${w.slice(1).map(x=>x[0]+'.').join(' ')}`:(w[0]||''); };
-function renderActions(){
-  const u=ME.user;
-  $('#tb-actions').innerHTML=`
-    <div class="dd"><button class="iconbtn" id="btn-bell" aria-label="Уведомления" aria-haspopup="true" aria-expanded="false" title="Уведомления">${ico('bell')}${D.unread?`<i>${D.unread}</i>`:''}</button>
-      <div class="menu notif" id="menu-notif" hidden></div></div>
-    <div class="dd"><button class="userchip" id="btn-user" aria-haspopup="true" aria-expanded="false" title="Профиль">
-        <span class="avatar">${esc(initials(u.full_name))}</span><span class="nm">${esc(shortName(u.full_name))}</span>${ico('chevron-down')}</button>
-      <div class="menu" id="menu-user" hidden>
-        <div class="menu-h"><b>${esc(u.full_name)}</b><span>${esc(u.email||'')}</span><span>${esc(u.role||'должность не указана')} · ${esc(u.org)}</span></div>
-        <button class="menu-item" data-menu-nav="settings">${ico('settings')}Настройки</button>
-        <button class="menu-item" id="btn-out">${ico('log-out')}Выйти</button></div></div>`;
-  $('#btn-bell').onclick=()=>toggleMenu('notif');
-  $('#btn-user').onclick=()=>toggleMenu('user');
-  $('#btn-out').onclick=async()=>{ await api('/api/logout',{}); location.reload(); };
-  $$('#menu-user [data-menu-nav]').forEach(b=>b.onclick=()=>go({name:b.dataset.menuNav}));
-}
-function closeMenus(){
-  ['notif','user'].forEach(k=>{ const m=$('#menu-'+k); if(m) m.hidden=true; });
-  [$('#btn-bell'),$('#btn-user')].forEach(b=>{ if(b) b.setAttribute('aria-expanded','false'); });
-}
-function toggleMenu(which){
-  const m=$('#menu-'+which), was=m&&!m.hidden; closeMenus(); if(was) return;
-  if(which==='notif') fillNotif();
-  m.hidden=false; $(which==='notif'?'#btn-bell':'#btn-user').setAttribute('aria-expanded','true');
-}
-function fillNotif(){
-  const ns=D.notifications.slice(0,8);
-  $('#menu-notif').innerHTML=`<div class="n-head"><b>Уведомления${D.unread?` · ${D.unread}`:''}</b>
-      ${D.unread?'<button class="linkbtn" id="btn-nread" style="font-size:13px">Отметить прочитанными</button>':''}</div>
-    ${ns.length?`<div class="n-list">${ns.map(n=>`<button class="n-item${n.read_at?'':' unread'}" data-nid="${n.id}" data-ref="${esc(n.ref||'')}">
-        <span class="nicon">${ico(NICON[n.kind]||'bell')}</span>
-        <span class="nt"><b>${esc(n.title)}</b>${n.body?`<span>${esc(n.body)}</span>`:''}<span>${dmy(n.created_at.slice(0,10))}</span></span></button>`).join('')}</div>`
-      :'<div class="n-empty note">Уведомлений пока нет.</div>'}
-    <div class="n-foot"><button class="menu-item" data-menu-nav="notifs">Все уведомления</button></div>`;
-  $$('[data-nid]').forEach(b=>b.onclick=async()=>{ const ref=b.dataset.ref;
-    await api('/api/notifications/read',{id:+b.dataset.nid}); await refresh();
-    go(ref&&courseById(ref)?{name:'course',course:ref}:{name:'notifs'}); });
-  const r=$('#btn-nread'); if(r) r.onclick=async()=>{ await api('/api/notifications/read',{}); await refresh(); toggleMenu('notif'); };
-  $$('#menu-notif [data-menu-nav]').forEach(b=>b.onclick=()=>go({name:b.dataset.menuNav}));
-}
-/* боковое меню: на десктопе сворачивается до 72 px (выбор запоминается), на телефоне выезжает поверх контента */
-const mqM=window.matchMedia('(max-width:900px)');
-function syncSb(){ const b=$('#btn-sb'); if(!b) return;
-  b.setAttribute('aria-expanded',String(mqM.matches?document.body.classList.contains('sb-open'):!document.body.classList.contains('sb-collapsed'))); }
-function toggleSb(){
-  if(mqM.matches) document.body.classList.toggle('sb-open');
-  else{ const c=document.body.classList.toggle('sb-collapsed'); try{ localStorage.setItem('sb',c?'1':'0'); }catch(e){} }
-  syncSb();
-}
-(function initSb(){ let s=null; try{ s=localStorage.getItem('sb'); }catch(e){}
-  if(!mqM.matches&&(s===null?window.innerWidth<1200:s==='1')) document.body.classList.add('sb-collapsed'); syncSb(); })();
-mqM.addEventListener('change',()=>{ document.body.classList.remove('sb-open'); syncSb(); });
+  const b=$('#btn-bell'); if(b) b.innerHTML=`${ico('bell')}${D.unread?`<i>${D.unread}</i>`:''}`; }
 
 function render(){
   const v=VIEW;
-  markNav();
+  $$('.tab').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.view===v.name)));
   const el=$('#app');
   if(SEARCH.trim().length>1){ el.innerHTML=viewSearch(SEARCH.trim()); bind(); return; }
   const R={dash:viewDash,catalog:viewCatalog,learning:viewLearning,drill:viewDrill,favorites:viewFavorites,
-           chief:()=>viewChief('chief'),staff:()=>viewChief('staff'),analytics:()=>viewChief('analytics'),
-           about:viewAbout,notifs:viewNotifs,admin:viewAdmin,billing:viewBilling,
-           region:viewRegion,certs:viewCerts,settings:viewSettings};
+           chief:viewChief,about:viewAbout,notifs:viewNotifs,admin:viewAdmin,billing:viewBilling,
+           region:viewRegion};
   if(v.name==='direction') el.innerHTML=viewDirection(v.dir);
   else if(v.name==='course') el.innerHTML=viewCourse(v.course);
   else if(v.name==='lesson') el.innerHTML=viewLesson(v.lesson);
@@ -219,7 +136,7 @@ function render(){
   else el.innerHTML=(R[v.name]||viewDash)();
   bind();
 }
-const go=v=>{VIEW=v;SEARCH='';const s=$('#search');if(s)s.value='';closeMenus();document.body.classList.remove('sb-open');syncSb();render();scrollTop();};
+const go=v=>{VIEW=v;SEARCH='';const s=$('#search');if(s)s.value='';render();scrollTop();};
 
 /* ===== кабинет (разделы 3 и 14 ТЗ) ===== */
 function viewDash(){
@@ -262,7 +179,7 @@ function viewDash(){
 }
 
 function viewNotifs(){
-  const icon=NICON;
+  const icon={assigned:'pin',due_soon:'hourglass',overdue:'triangle-alert',result:'chart-no-axes-column',certificate:'award',cert_expiring:'clock',repeat:'repeat'};
   return `<div class="hd"><div class="grow">
       <div class="eyebrow">Уведомления</div><h2 style="margin-top:6px">Что требует внимания</h2>
       <p class="lead">Система сама сообщает о назначении курса, приближении срока, просрочке, результате теста и истечении сертификата.</p>
@@ -641,27 +558,22 @@ function viewSearch(term){
 }
 
 /* ===== кабинет руководителя (разделы 12, 10, 11 ТЗ) ===== */
-function viewChief(sec='chief'){
-  const csv='<button class="btn sm" id="btn-csv">Выгрузить CSV</button>';
-  const H={
-    chief:['Кабинет руководителя','Обучение сотрудников','Состояние обязательного обучения, просрочки и подписка. Главный показатель качества — прирост между первой и повторной попыткой.',
-      csv+'<button class="btn sm" data-go="admin">Назначение обучения</button>'],
-    staff:['Сотрудники','Состав и прогресс команды','Прогресс каждого сотрудника по обязательным курсам. Кнопка «Курсы» открывает детали и позволяет назначить курс.',csv],
-    analytics:['Аналитика','Показатели обучения','Обязательное обучение по подразделениям и должностям, прогресс каждого сотрудника и средний прирост между первой и повторной попыткой.','']}[sec];
-  return `<div class="hd"><div class="grow"><div class="eyebrow">${H[0]}</div>
-      <h2 style="margin-top:6px">${H[1]}</h2>
-      <p class="lead">${H[2]}</p>
-    </div>${H[3]?`<div class="row">${H[3]}</div>`:''}</div>
+function viewChief(){
+  return `<div class="hd"><div class="grow"><div class="eyebrow">Кабинет организации</div>
+      <h2 style="margin-top:6px">Обучение сотрудников</h2>
+      <p class="lead">Состояние обязательного обучения, просрочки, подразделения и подписка. Главный показатель качества — прирост между первой и повторной попыткой.</p>
+    </div><div class="row"><button class="btn sm" id="btn-csv">Выгрузить CSV</button>
+      <button class="btn sm" data-go="admin">Настройки обучения</button></div></div>
     <div id="chief-body"><p class="note">Загружаю…</p></div>`;
 }
-async function loadChief(sec='chief'){
+async function loadChief(){
   const el=$('#chief-body'); if(!el) return;
   let r; try{ r=await api('/api/org/dashboard'); }catch(e){ el.innerHTML=`<p class="note">${esc(e.message)}</p>`; return; }
   const t=r.totals, s=r.subscription;
   const deltas=r.people.map(p=>p.avg_delta).filter(x=>x!==null);
   const avgD=deltas.length?Math.round(deltas.reduce((a,b)=>a+b,0)/deltas.length):null;
-  const statGrid=`
-    <div class="grid-2 six">
+  el.innerHTML=`
+    <div class="grid-2">
       <div class="stat"><div class="v">${t.pct}%</div><div class="l">Обучение сотрудников</div>
         <div class="meter" style="margin-top:8px"><i style="width:${t.pct}%"></i></div></div>
       <div class="stat"><div class="v">${t.employees}</div><div class="l">Всего сотрудников</div></div>
@@ -670,18 +582,18 @@ async function loadChief(sec='chief'){
       <div class="stat"><div class="v">${t.not_started}</div><div class="l">Не начали обучение</div></div>
       <div class="stat"><div class="v" style="color:var(--${avgD===null||avgD>=0?'good':'crit'})">${avgD===null?'—':(avgD>=0?'+':'')+avgD}</div>
         <div class="l">Средний прирост после корректировки, п.п.</div></div>
-    </div>`;
-  const subBlock=`<div class="panel panel-pad sub"><div class="row" style="justify-content:space-between;gap:14px;flex-wrap:wrap">
+    </div>
+    <div class="panel panel-pad sub"><div class="row" style="justify-content:space-between;gap:14px;flex-wrap:wrap">
       <div><div class="eyebrow">Подписка</div>
         <p style="margin-top:6px;font-size:15px"><b>${esc(s.title)}</b>${s.trial?' · пробный период':''} ·
           ${s.limit===null?'без ограничения по числу сотрудников':`занято ${s.used} из ${s.limit} мест`}
           ${s.valid_until?` · действует до ${dmy(s.valid_until)}`:''}
           ${s.active?'':' · <span class="chip crit">не активна</span>'}</p></div>
-      <button class="btn sm" data-go="billing">Управление подпиской</button></div></div>`;
-  const deptBlock=`${r.by_department.length>1?`<div class="panel panel-pad"><div class="eyebrow">По подразделениям</div>
+      <button class="btn sm" data-go="billing">Управление подпиской</button></div></div>
+    ${r.by_department.length>1?`<div class="panel panel-pad"><div class="eyebrow">По подразделениям</div>
       <div class="grid-2" style="margin-top:12px">${r.by_department.map(d=>`
-        <div class="stat"><div class="v">${d.pct}%</div><div class="l">${esc(d.name)} · ${d.done} из ${d.total}</div></div>`).join('')}</div></div>`:''}`;
-  const staffBlock=`<div class="tblwrap"><table>
+        <div class="stat"><div class="v">${d.pct}%</div><div class="l">${esc(d.name)} · ${d.done} из ${d.total}</div></div>`).join('')}</div></div>`:''}
+    <div class="tblwrap" style="margin-top:18px"><table>
       <thead><tr><th>Сотрудник</th><th>Должность</th><th>Подразделение</th><th>Прогресс</th>
         <th>Просрочено</th><th>Ближайший срок</th><th>Прирост</th><th>Серт.</th><th></th></tr></thead>
       <tbody>${r.people.map(p=>`<tr>
@@ -694,24 +606,6 @@ async function loadChief(sec='chief'){
         <td class="num">${p.certificates}</td>
         <td><button class="btn sm" data-emp="${p.id}">Курсы</button></td></tr>`).join('')}</tbody></table></div>
     <div id="emp-detail"></div>`;
-  const bar=(name,pct,val,good)=>`<div class="barrow"><span class="bn">${esc(name)}</span>
-    <div class="meter${good?' good':''}"><i style="width:${pct}%"></i></div><span class="bv">${val}</span></div>`;
-  const byDept=r.by_department||[], byRole=r.by_role||[];
-  const analyticsBlock=`
-    <div class="grid-2">
-      <div class="stat"><div class="v">${t.pct}%</div><div class="l">Обязательное обучение пройдено</div>
-        <div class="meter" style="margin-top:8px"><i style="width:${t.pct}%"></i></div></div>
-      <div class="stat"><div class="v" style="color:var(--${t.overdue?'crit':'ink'})">${t.overdue}</div><div class="l">Просрочено</div></div>
-      <div class="stat"><div class="v" style="color:var(--${avgD===null||avgD>=0?'good':'crit'})">${avgD===null?'—':(avgD>=0?'+':'')+avgD}</div>
-        <div class="l">Средний прирост после корректировки, п.п.</div></div>
-    </div>
-    ${byDept.length?`<div class="panel panel-pad"><div class="eyebrow">По подразделениям</div>
-      ${byDept.map(d=>bar(d.name,d.pct,`${d.pct}% · ${d.done}/${d.total}`,d.pct>=80)).join('')}</div>`:''}
-    ${byRole.length?`<div class="panel panel-pad"><div class="eyebrow">Сотрудники по должностям</div>
-      ${byRole.map(x=>bar(x.role,t.employees?Math.round(x.count/t.employees*100):0,x.count,false)).join('')}</div>`:''}
-    ${r.people.length?`<div class="panel panel-pad"><div class="eyebrow">Прогресс обязательного обучения по сотрудникам</div>
-      ${[...r.people].sort((a,b)=>a.pct-b.pct).map(p=>bar(p.name,p.pct,`${p.pct}%`,p.pct>=80)).join('')}</div>`:''}`;
-  el.innerHTML=sec==='staff'?staffBlock:sec==='analytics'?analyticsBlock:statGrid+subBlock+deptBlock;
   window.__ORG=r;
   $$('[data-emp]').forEach(b=>b.onclick=()=>showEmp(+b.dataset.emp));
   const csv=$('#btn-csv'); if(csv) csv.onclick=()=>location.href='/api/org/report.csv';
@@ -733,7 +627,7 @@ function showEmp(id){
         <td class="note">${c.certificate?esc(c.certificate.code):'—'}</td></tr>`).join('')}</tbody></table></div></div>`;
   $('#btn-assign').onclick=async()=>{
     const r=await api('/api/org/assign',{user_id:id,course:$('#asg-course').value,kind:'mandatory',due_days:30});
-    alert(`Курс назначен, срок до ${dmy(r.due)}`); loadChief('staff');
+    alert(`Курс назначен, срок до ${dmy(r.due)}`); loadChief();
   };
   document.getElementById('emp-detail').scrollIntoView({behavior:'smooth'});
 }
@@ -906,67 +800,6 @@ async function loadAdmin(){
     await api('/api/admin/scale',{scale}); alert('Шкала сохранена');};
 }
 
-/* ===== сертификаты (из уже загруженных данных /api/progress) ===== */
-function viewCerts(){
-  const today=new Date().toISOString().slice(0,10);
-  const rows=P.certificates.map(c=>({c,course:courseById(c.course_code)})).filter(x=>x.course);
-  return `<div class="hd"><div class="grow"><div class="eyebrow">Сертификаты</div>
-      <h2 style="margin-top:6px">Мои сертификаты</h2>
-      <p class="lead">Сертификат выдаётся после успешной сдачи экзамена курса. Откройте сертификат, чтобы распечатать его или показать QR-код для проверки.</p>
-    </div></div>
-    ${rows.length?`<div class="tblwrap"><table>
-      <thead><tr><th>Курс</th><th>Номер</th><th>Результат</th><th>Выдан</th><th>Действителен до</th><th></th></tr></thead>
-      <tbody>${rows.map(({c,course})=>`<tr>
-        <td><b>${esc(course.title)}</b></td><td class="num">${esc(c.code)}</td><td class="num">${c.pct}%</td>
-        <td class="num">${dmy(c.issued_at.slice(0,10))}</td>
-        <td class="num">${dmy(c.valid_until)}${c.valid_until<today?' <span class="chip crit">Истёк</span>':''}</td>
-        <td><button class="btn sm" data-cert="${c.course_code}">Открыть</button></td></tr>`).join('')}</tbody></table></div>`
-      :'<div class="panel panel-pad"><p class="note">Сертификатов пока нет. Они появятся после успешной сдачи экзамена по курсу.</p></div>'}`;
-}
-
-/* ===== настройки: профиль (POST /api/profile) и тема интерфейса ===== */
-function viewSettings(){
-  const u=ME.user; let th='auto'; try{ th=localStorage.getItem('theme')||'auto'; }catch(e){}
-  return `<div class="hd"><div class="grow"><div class="eyebrow">Настройки</div>
-      <h2 style="margin-top:6px">Профиль и оформление</h2>
-      <p class="lead">Контактные данные сотрудника и тема интерфейса.</p></div></div>
-    <div class="setgrid">
-      <div class="panel panel-pad"><h3 style="font-size:17px">Профиль</h3>
-        <div class="formgrid" style="margin-top:16px">
-          <label>Фамилия, имя, отчество<input id="s-name" value="${esc(u.full_name)}" autocomplete="name"></label>
-          <label>Телефон<input id="s-phone" value="${esc(u.phone)}" autocomplete="tel"></label>
-          <label>Подразделение<input id="s-dept" value="${esc(u.department)}"></label>
-          <label>E-mail<input value="${esc(u.email)}" disabled></label>
-          <label>Организация<input value="${esc(u.org)}" disabled></label>
-          <label>Должность<input value="${esc(u.role||'не указана')}" disabled></label>
-        </div>
-        <div class="row" style="margin-top:24px"><button class="btn primary" id="btn-save">Сохранить</button><span class="note" id="s-note" role="status"></span></div>
-      </div>
-      <div class="panel panel-pad"><h3 style="font-size:17px">Оформление</h3>
-        <div class="formgrid" style="margin-top:16px"><label>Тема интерфейса
-          <select id="s-theme">
-            <option value="auto"${th==='auto'?' selected':''}>Как в системе</option>
-            <option value="light"${th==='light'?' selected':''}>Светлая</option>
-            <option value="dark"${th==='dark'?' selected':''}>Тёмная</option></select></label></div>
-      </div>
-    </div>`;
-}
-function bindSettings(){
-  const sv=$('#btn-save'); if(!sv) return;
-  sv.onclick=async()=>{
-    const name=$('#s-name').value.trim(), note=$('#s-note');
-    if(!name){ note.textContent='Укажите ФИО'; return; }
-    sv.disabled=true; note.textContent='Сохраняю…';
-    try{
-      await api('/api/profile',{full_name:name,phone:$('#s-phone').value.trim(),department:$('#s-dept').value.trim()});
-      ME=await api('/api/me'); await refresh(); note.textContent='Сохранено';
-    }catch(e){ note.textContent=e.message; }
-    sv.disabled=false;
-  };
-  $('#s-theme').onchange=e=>{ const v=e.target.value; try{ localStorage.setItem('theme',v); }catch(x){}
-    if(v==='auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme=v; };
-}
-
 /* ===== источники ===== */
 function viewAbout(){
   return `<div class="hd"><div class="grow"><div class="eyebrow">Нормативная база</div>
@@ -1007,18 +840,14 @@ function bind(){
       cs.map(c=>`<option value="${c.code}">${esc(c.title)}</option>`).join('');};
   const ra=$('#btn-readall');
   if(ra) ra.onclick=async()=>{ await api('/api/notifications/read',{}); await refresh(); render(); };
-  if(['chief','staff','analytics'].includes(VIEW.name)) loadChief(VIEW.name);
-  if(VIEW.name==='settings') bindSettings();
+  if(VIEW.name==='chief') loadChief();
   if(VIEW.name==='region') loadRegion();
   if(VIEW.name==='billing') loadBilling();
   if(VIEW.name==='admin') loadAdmin();
 }
 
 /* ===== старт ===== */
-$('#btn-sb').onclick=toggleSb;
-$('#scrim').onclick=()=>{ document.body.classList.remove('sb-open'); syncSb(); };
-document.addEventListener('click',e=>{ if(!e.target.closest('.dd')) closeMenus(); });
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeMenus(); document.body.classList.remove('sb-open'); syncSb(); } });
+$$('.tab').forEach(t=>t.onclick=()=>{stopExam();go({name:t.dataset.view});});
 $('#search').addEventListener('input',e=>{ SEARCH=e.target.value;
   if(SEARCH.trim().length>1||SEARCH==='') render(); });
 boot();
