@@ -234,6 +234,35 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 .crumb{color:var(--ink-3);text-decoration:none;border-bottom:1px dotted var(--ink-3)}
 .crumb:hover{color:var(--accent-ink);border-color:var(--accent)}
 
+/* просмотрщик презентаций (слайды-картинки) */
+.sv-lock{overflow:hidden}
+.sv{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;background:#0B1220;color:#E6EDF6}
+.sv-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid #243248}
+.sv-t{font-size:14px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv-ctl{display:flex;align-items:center;gap:10px;flex:none}
+.sv-n{font-size:13px;color:#A7B4C6;font-variant-numeric:tabular-nums;min-width:48px;text-align:right}
+.sv-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px}
+.sv-img{flex:1;min-width:0;max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;background:#fff;
+  -webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+.sv-nav{flex:none;width:44px;height:64px;border-radius:12px;border:1px solid #243248;background:#111A2B;color:#E6EDF6;
+  font-size:28px;line-height:1;cursor:pointer;transition:background-color .18s ease,border-color .18s ease}
+.sv-nav:hover:not(:disabled){background:#172236;border-color:#2DD4BF}
+.sv-nav:disabled{opacity:.35;cursor:default}
+.sv-nav:focus-visible,.sv .btn:focus-visible{outline:2px solid #2DD4BF;outline-offset:2px}
+.sv-prog{height:4px;background:#172236}
+.sv-prog span{display:block;height:100%;width:0;background:#2DD4BF;transition:width .2s ease}
+.sv .btn{background:#111A2B;color:#E6EDF6;border-color:#2B3B55}
+.sv .btn:hover{background:#172236;border-color:#2DD4BF}
+@media (max-width:640px){
+  /* телефон: слайд на всю ширину, стрелки под ним */
+  .sv-stage{display:grid;grid-template-columns:1fr 1fr;align-content:center;gap:12px;padding:8px}
+  .sv-img{grid-column:1/-1;grid-row:1;width:100%;height:auto;max-height:none;flex:none}
+  .sv-nav{width:auto;height:48px;font-size:26px}
+  .sv-nav:first-of-type{grid-column:1;grid-row:2}
+  .sv-nav:last-of-type{grid-column:2;grid-row:2}
+  .sv-bar{padding:8px 10px}.sv-ctl{gap:6px}
+}
+@media (prefers-reduced-motion:reduce){.sv-prog span,.sv-nav{transition:none}}
 .videoblock{overflow:hidden;padding:0}
 .ratio{position:relative;width:100%;padding-top:56.25%;background:#000}
 .ratio iframe{position:absolute;inset:0;width:100%;height:100%;border:0}

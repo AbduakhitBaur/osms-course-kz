@@ -353,7 +353,7 @@ function renderCA(c,ca,last){
 function viewLesson(code){
   const l=lessonById(code), c=courseById(l.course_code), d=dirById(c.direction_code);
   const mats=l.materials||[];
-  const files=mats.filter(m=>['file','link','audio'].includes(m.kind));
+  const files=mats.filter(m=>['file','link','audio','slides'].includes(m.kind));
   const vhtml=(l.video||'').startsWith('https://www.youtube-nocookie.com/embed/')
     ? `<div class="panel videoblock"><div class="ratio"><iframe src="${esc(l.video)}" title="${esc(l.title)}" allowfullscreen loading="lazy"
          referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
@@ -371,8 +371,10 @@ function viewLesson(code){
     ${files.length?`<div class="panel panel-pad"><div class="eyebrow">Материалы темы</div>
       <ul class="calist" style="margin-top:12px">${files.map(m=>`<li>
         <div style="flex:1"><div class="n">${esc(m.title)}</div><div class="s">${
-          {file:'Файл',link:'Ссылка',audio:'Аудио'}[m.kind]||m.kind}${m.required?' · обязателен':''}</div></div>
-        ${m.url?`<a class="btn sm" href="${esc(m.url)}" target="_blank" rel="noopener">Открыть</a>`:'<span class="note">готовится</span>'}
+          {file:'Файл',link:'Ссылка',audio:'Аудио',slides:'Презентация'}[m.kind]||m.kind}${m.required?' · обязателен':''}</div></div>
+        ${m.kind==='slides'&&(m.url||'').startsWith('deck:')
+          ?`<button class="btn sm" data-slides="${esc(m.url.slice(5))}" data-mid="${m.id}" data-stitle="${esc(m.title)}">Смотреть</button>`
+          :m.url?`<a class="btn sm" href="${esc(m.url)}" target="_blank" rel="noopener">Открыть</a>`:'<span class="note">готовится</span>'}
       </li>`).join('')}</ul></div>`:''}
     ${(l.cards||[]).map(card=>{const a=C.acts[card.act_code]||{};
       return `<div class="norm"><div class="norm-h"><span class="pt">п. ${card.point}</span><span class="src">${esc(a.title||'')}</span></div>
@@ -814,6 +816,79 @@ function viewAbout(){
         ${a.url?`<div class="srcline"><a href="${esc(a.url)}" target="_blank" rel="noopener">Открыть полный текст ${ico('external-link')}</a></div>`:''}</div>`;}).join('')}</div>`;
 }
 
+/* ===== просмотрщик презентаций: слайды-картинки, отдаются только после входа ===== */
+async function openSlides(deck,title,mid){
+  let n;
+  try{ n=(await api(`/api/slides/${encodeURIComponent(deck)}`)).count; }
+  catch(e){ if(e.message!=='unauth') alert('Презентация недоступна'); return; }
+  if(!n){ alert('Презентация недоступна'); return; }
+  const prevFocus=document.activeElement;
+  let i=1, marked=false, tx=null;
+  const url=k=>`/api/slides/${encodeURIComponent(deck)}/${k}`;
+  const ov=document.createElement('div');
+  ov.className='sv'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true');
+  ov.setAttribute('aria-label',title||'Презентация');
+  ov.innerHTML=`<div class="sv-bar"><div class="sv-t">${esc(title||'Презентация')}</div>
+      <div class="sv-ctl"><span class="sv-n" aria-live="polite"></span>
+        <button class="btn sm" data-sv="fs" type="button">На весь экран</button>
+        <button class="btn sm" data-sv="x" type="button">Закрыть</button></div></div>
+    <div class="sv-stage">
+      <button class="sv-nav" data-sv="prev" type="button" aria-label="Предыдущий слайд">‹</button>
+      <img class="sv-img" draggable="false" alt="">
+      <button class="sv-nav" data-sv="next" type="button" aria-label="Следующий слайд">›</button></div>
+    <div class="sv-prog"><span></span></div>`;
+  document.body.appendChild(ov);
+  document.body.classList.add('sv-lock');
+  const img=ov.querySelector('.sv-img'), cnt=ov.querySelector('.sv-n'), bar=ov.querySelector('.sv-prog span');
+  const prev=ov.querySelector('[data-sv=prev]'), next=ov.querySelector('[data-sv=next]');
+  const cache={};
+  const preload=k=>{ if(k>=1&&k<=n&&!cache[k]){ const im=new Image(); im.src=url(k); cache[k]=im; } };
+  function show(k){
+    i=Math.min(n,Math.max(1,k));
+    img.src=url(i); img.alt=`Слайд ${i} из ${n}`;
+    cnt.textContent=`${i} / ${n}`; bar.style.width=(i/n*100)+'%';
+    prev.disabled=i===1; next.disabled=i===n;
+    preload(i+1); preload(i-1);
+    if(i===n&&!marked&&mid){ marked=true; api(`/api/material/${mid}/viewed`,{}).catch(()=>{}); }
+  }
+  function close(){
+    document.removeEventListener('keydown',onKey,true);
+    if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+    ov.remove(); document.body.classList.remove('sv-lock');
+    if(prevFocus&&prevFocus.focus) prevFocus.focus();
+  }
+  function onKey(e){
+    if(e.key==='Escape'){ e.preventDefault(); close(); }
+    else if(e.key==='ArrowRight'||e.key==='PageDown'){ e.preventDefault(); show(i+1); }
+    else if(e.key==='ArrowLeft'||e.key==='PageUp'){ e.preventDefault(); show(i-1); }
+    else if(e.key==='Home'){ e.preventDefault(); show(1); }
+    else if(e.key==='End'){ e.preventDefault(); show(n); }
+    else if(e.key==='Tab'){   // фокус не уходит за пределы окна просмотра
+      const f=[...ov.querySelectorAll('button:not(:disabled)')];
+      if(!f.length) return;
+      const a=document.activeElement, first=f[0], last=f[f.length-1];
+      if(e.shiftKey&&a===first){ e.preventDefault(); last.focus(); }
+      else if(!e.shiftKey&&a===last){ e.preventDefault(); first.focus(); }
+      else if(!ov.contains(a)){ e.preventDefault(); first.focus(); }
+    }
+  }
+  document.addEventListener('keydown',onKey,true);
+  prev.onclick=()=>show(i-1); next.onclick=()=>show(i+1);
+  ov.querySelector('[data-sv=x]').onclick=close;
+  ov.querySelector('[data-sv=fs]').onclick=()=>{
+    if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+    else if(ov.requestFullscreen) ov.requestFullscreen().catch(()=>{}); };
+  // без меню «сохранить картинку» и перетаскивания; свайп на телефоне
+  ov.addEventListener('contextmenu',e=>{ if(e.target===img) e.preventDefault(); });
+  img.addEventListener('dragstart',e=>e.preventDefault());
+  ov.addEventListener('touchstart',e=>{ tx=e.touches[0].clientX; },{passive:true});
+  ov.addEventListener('touchend',e=>{ if(tx===null) return;
+    const dx=e.changedTouches[0].clientX-tx; tx=null;
+    if(Math.abs(dx)>50) show(dx<0?i+1:i-1); },{passive:true});
+  show(1);
+  next.focus();
+}
+
 /* ===== связывание ===== */
 function bind(){
   $$('[data-dir]').forEach(b=>b.onclick=()=>go({name:'direction',dir:b.dataset.dir}));
@@ -827,6 +902,7 @@ function bind(){
     e.stopPropagation();
     const [kind,ref]=b.dataset.fav.split(':');
     await api('/api/favorites/toggle',{kind,ref}); await refresh(); render();});
+  $$('[data-slides]').forEach(b=>b.onclick=()=>openSlides(b.dataset.slides,b.dataset.stitle,b.dataset.mid));
   const be=$('#btn-exam'); if(be) be.onclick=()=>startExam(be.dataset.course);
   const br=$('#btn-read');
   if(br) br.onclick=async()=>{ await api(`/api/lesson/${br.dataset.lesson}/read`,{}); await refresh(); render(); };

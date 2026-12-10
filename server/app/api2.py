@@ -1,8 +1,8 @@
 """Эндпоинты этапов 2–5: кабинет, траектории, избранное, материалы,
 уведомления, кабинет организации, подписки, проверка сертификата."""
-import csv, io, datetime as dt
+import csv, io, os, re, datetime as dt
 from fastapi import APIRouter, Request, HTTPException, Body
-from fastapi.responses import Response, HTMLResponse
+from fastapi.responses import Response, HTMLResponse, FileResponse
 from . import db, auth, logic
 
 r = APIRouter()
@@ -73,6 +73,37 @@ def lesson_materials(code: str, request: Request):
     for m in mats:
         m["viewed"] = m["id"] in seen
     return mats
+
+# ---------- презентации-слайды: картинки отдаются только после входа ----------
+# Лежат вне /static (он публичный): server/protected/slides/<колода>/01.webp, 02.webp …
+SLIDES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                          "protected", "slides")
+_DECK = re.compile(r"^[a-z0-9-]{1,64}$")
+_SLIDE = re.compile(r"^\d{2,3}\.webp$")
+
+def _deck_files(deck: str):
+    if not _DECK.match(deck):
+        raise HTTPException(404, "Презентация не найдена")
+    d = os.path.join(SLIDES_DIR, deck)
+    if not os.path.isdir(d):
+        raise HTTPException(404, "Презентация не найдена")
+    return d, sorted(f for f in os.listdir(d) if _SLIDE.match(f))
+
+@r.get("/api/slides/{deck}")
+def slides_info(deck: str, request: Request):
+    me(request)
+    return {"count": len(_deck_files(deck)[1])}
+
+@r.get("/api/slides/{deck}/{n}")
+def slide_image(deck: str, n: int, request: Request):
+    me(request)
+    d, files = _deck_files(deck)
+    if n < 1 or n > len(files):
+        raise HTTPException(404, "Слайд не найден")
+    return FileResponse(os.path.join(d, files[n - 1]), media_type="image/webp",
+                        headers={"Cache-Control": "private, no-store",
+                                 "Content-Disposition": 'inline; filename="slide.webp"',
+                                 "X-Content-Type-Options": "nosniff"})
 
 @r.post("/api/material/{mid}/viewed")
 def material_viewed(mid: int, request: Request):

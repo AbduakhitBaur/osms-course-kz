@@ -187,6 +187,9 @@ def load_materials(path):
     for m in items:
         if not db.q("SELECT 1 FROM lessons WHERE code=%s", (m["lesson"],), one=True):
             continue
+        if m.get("replaces"):   # прежняя запись (например, файл, заменённый просмотрщиком)
+            db.ex("DELETE FROM materials WHERE lesson_code=%s AND url=%s",
+                  (m["lesson"], m["replaces"]))
         args = (m["title"], m.get("mime"), bool(m.get("required")), m.get("sort", 100))
         if db.q("SELECT 1 FROM materials WHERE lesson_code=%s AND url=%s",
                 (m["lesson"], m["url"]), one=True):

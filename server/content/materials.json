@@ -1,11 +1,12 @@
 [
   {
     "lesson": "P1",
-    "kind": "file",
+    "kind": "slides",
     "title": "Презентация «Скрининговые исследования: алгоритм работы ПМСП» (Приказ № ҚР ДСМ-174/2020)",
-    "url": "/static/materials/skrininghi-algoritm-pmsp.pdf",
-    "mime": "application/pdf",
+    "url": "deck:skrininghi-algoritm-pmsp",
+    "mime": "image/webp",
     "required": false,
-    "sort": 30
+    "sort": 30,
+    "replaces": "/static/materials/skrininghi-algoritm-pmsp.pdf"
   }
 ]
