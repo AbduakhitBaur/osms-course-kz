@@ -14,6 +14,8 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const fmt = t => String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
 const scrollTop = () => window.scrollTo({top:0,behavior:'smooth'});
 const dmy = s => s ? s.split('-').reverse().join('.') : '';
+/* иконка Lucide из спрайта в index.html */
+const ico = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 
 /* ===== состояние ===== */
 let ME={auth:false}, C=null, P=null, D=null, L=null, VIEW={name:'dash'}, EX=null, SEARCH='';
@@ -46,7 +48,7 @@ const isFav=(kind,ref)=>P.favorites.some(f=>f.kind===kind&&f.ref===ref);
 const assignOf=c=>P.assignments.find(a=>a.course_code===c);
 const levelChip=n=>`<span class="chip lvl${n}">${LEVELS[n]}</span>`;
 const favBtn=(kind,ref)=>`<button class="favbtn${isFav(kind,ref)?' on':''}" data-fav="${kind}:${ref}"
-  title="${isFav(kind,ref)?'Убрать из избранного':'В избранное'}" aria-label="Избранное">★</button>`;
+  title="${isFav(kind,ref)?'Убрать из избранного':'В избранное'}" aria-label="Избранное">${ico('star')}</button>`;
 
 function dirProgress(d){ const cl=pubCourses(d), done=cl.filter(c=>passedC(c.code)).length;
   return {done,total:cl.length,pct:cl.length?Math.round(done/cl.length*100):0}; }
@@ -107,7 +109,7 @@ async function boot(){
   document.body.classList.remove('authmode');
   [C,P,D,L]=await Promise.all([api("/api/content"),api("/api/progress"),api("/api/dashboard"),api("/api/my-learning")]);
   $('#userbar').innerHTML=`
-    <button class="bell" id="btn-bell" title="Уведомления">🔔${D.unread?`<i>${D.unread}</i>`:''}</button>
+    <button class="bell" id="btn-bell" title="Уведомления" aria-label="Уведомления">${ico('bell')}${D.unread?`<i>${D.unread}</i>`:''}</button>
     <span class="who"><b>${esc(ME.user.full_name)}</b><span>${esc(ME.user.role||'должность не указана')} · ${esc(ME.user.org)}</span></span>
     <button class="linkbtn" id="btn-out">Выйти</button>`;
   $('#btn-out').onclick=async()=>{await api('/api/logout',{});location.reload();};
@@ -117,7 +119,7 @@ async function boot(){
   VIEW={name:'dash'}; render();
 }
 async function refresh(){ [P,D,L]=await Promise.all([api("/api/progress"),api("/api/dashboard"),api("/api/my-learning")]);
-  const b=$('#btn-bell'); if(b) b.innerHTML=`🔔${D.unread?`<i>${D.unread}</i>`:''}`; }
+  const b=$('#btn-bell'); if(b) b.innerHTML=`${ico('bell')}${D.unread?`<i>${D.unread}</i>`:''}`; }
 
 function render(){
   const v=VIEW;
@@ -177,14 +179,14 @@ function viewDash(){
 }
 
 function viewNotifs(){
-  const icon={assigned:'📌',due_soon:'⏳',overdue:'⚠️',result:'📊',certificate:'🏅',cert_expiring:'⌛',repeat:'🔁'};
+  const icon={assigned:'pin',due_soon:'hourglass',overdue:'triangle-alert',result:'chart-no-axes-column',certificate:'award',cert_expiring:'clock',repeat:'repeat'};
   return `<div class="hd"><div class="grow">
       <div class="eyebrow">Уведомления</div><h2 style="margin-top:6px">Что требует внимания</h2>
       <p class="lead">Система сама сообщает о назначении курса, приближении срока, просрочке, результате теста и истечении сертификата.</p>
     </div><button class="btn sm" id="btn-readall">Отметить всё прочитанным</button></div>
     ${D.notifications.length?`<div class="stack">${D.notifications.map(n=>`
       <div class="panel tcard${n.read_at?'':' unread'}">
-        <span class="nicon">${icon[n.kind]||'•'}</span>
+        <span class="nicon">${ico(icon[n.kind]||'bell')}</span>
         <div style="flex:1;min-width:0"><b>${esc(n.title)}</b>
           <p class="note" style="margin-top:3px">${esc(n.body||'')}</p>
           <p class="note" style="color:var(--ink-3);margin-top:3px">${dmy(n.created_at.slice(0,10))}</p></div>
@@ -364,7 +366,7 @@ function viewLesson(code){
       <button class="linkbtn" data-course="${c.code}">${esc(c.title)}</button> → ${esc(l.title)}</div>
     <div class="hd"><div class="grow"><div class="row" style="gap:8px"><div class="eyebrow">Тема</div>${levelChip(l.level)}</div>
       <h2 style="margin-top:6px">${esc(l.title)}</h2><p class="lead">${esc(l.intro||'')}</p></div>
-      ${favBtn('lesson',l.code)}<button class="btn" data-course="${c.code}">← К курсу</button></div>
+      ${favBtn('lesson',l.code)}<button class="btn" data-course="${c.code}">${ico('arrow-left')}К курсу</button></div>
     ${vhtml}
     ${files.length?`<div class="panel panel-pad"><div class="eyebrow">Материалы темы</div>
       <ul class="calist" style="margin-top:12px">${files.map(m=>`<li>
@@ -377,7 +379,7 @@ function viewLesson(code){
         <div class="norm-b"><div class="quote">${esc(card.norm)}</div>
           <div class="plain"><b>На практике</b><span>${esc(card.plain||'')}</span></div>
           <div class="srcline"><span>№ ${esc(a.num||'')} от ${esc(a.act_date||'')}${a.reg?` · рег. № ${esc(a.reg)}`:''}</span>
-            ${a.url?`<a href="${esc(a.url)}" target="_blank" rel="noopener">Открыть акт в «Әділет» →</a>`:''}</div>
+            ${a.url?`<a href="${esc(a.url)}" target="_blank" rel="noopener">Открыть акт в «Әділет» ${ico('external-link')}</a>`:''}</div>
         </div></div>`;}).join('')}
     <div class="panel panel-pad row" style="justify-content:space-between">
       <span class="note">Отметьте тему изученной, когда разберётесь с нормами</span>
@@ -393,7 +395,7 @@ function viewCert(ccode){
   return `<div class="hd"><div class="grow"><div class="eyebrow">Сертификат</div>
       <h2 style="margin-top:6px">${esc(c.title)}</h2>
       <p class="lead">Подлинность проверяется по QR-коду или по прямой ссылке — страница проверки открыта без входа в систему.</p>
-    </div><button class="btn" data-course="${ccode}">← К курсу</button></div>
+    </div><button class="btn" data-course="${ccode}">${ico('arrow-left')}К курсу</button></div>
     <div class="panel cert">
       <div class="certhead"><div class="ttl">Сертификат о прохождении обучения</div><div class="ln"></div></div>
       <div class="meta">настоящим подтверждается, что</div>
@@ -438,7 +440,7 @@ function drawQ(){
         <span class="chip ${res.right?'done':'crit'}">${res.right?'Верно':'Неверно'}</span><span class="pt">п. ${res.point}</span></div>
       <p class="t">${esc(res.explain)}</p>
       <div class="srcline"><span>${esc(a.title||'')} — № ${esc(a.num||'')} от ${esc(a.act_date||'')}</span>
-        ${a.url?`<a href="${esc(a.url)}" target="_blank" rel="noopener">Первоисточник →</a>`:''}
+        ${a.url?`<a href="${esc(a.url)}" target="_blank" rel="noopener">Первоисточник ${ico('external-link')}</a>`:''}
         <button class="linkbtn" id="btn-complain" data-q="${it.code}" style="margin-left:auto">Оспорить вопрос</button></div>
       <div id="complain-msg" class="note" style="margin-top:8px"></div></div>`:'';
   const last=EX.i===EX.qs.length-1;
@@ -495,7 +497,7 @@ async function finishExam(byTime){
           <div class="norm-b"><p style="font-weight:600;font-size:15px">${esc(w.body)}</p>
           <div class="plain" style="margin-top:10px"><b>Верно</b><span>${esc(w.options[w.correct])}</span></div>
           <p class="note" style="margin-top:10px;color:var(--ink-2)">${esc(w.explain)}</p>
-          ${a.url?`<div class="srcline"><a href="${esc(a.url)}" target="_blank" rel="noopener">Первоисточник →</a></div>`:''}</div></div>`;}).join('')}</div></div>`:''}`;
+          ${a.url?`<div class="srcline"><a href="${esc(a.url)}" target="_blank" rel="noopener">Первоисточник ${ico('external-link')}</a></div>`:''}</div></div>`;}).join('')}</div></div>`:''}`;
   EX=null; bind(); scrollTop();
 }
 function viewDrill(){
@@ -682,7 +684,7 @@ function viewBilling(){
   return `<div class="hd"><div class="grow"><div class="eyebrow">Подписка и тарифы</div>
       <h2 style="margin-top:6px">Управление подпиской</h2>
       <p class="lead">Выбор тарифа, счета, продление и лицензии. Онлайн-оплата подключается после договора эквайринга — сейчас работает выставление счёта и активация после подтверждения оплаты.</p>
-    </div><button class="btn" data-go="chief">← В кабинет</button></div>
+    </div><button class="btn" data-go="chief">${ico('arrow-left')}В кабинет</button></div>
     <div id="bill-body"><p class="note">Загружаю…</p></div>`;
 }
 async function loadBilling(){
@@ -743,7 +745,7 @@ function viewAdmin(){
   return `<div class="hd"><div class="grow"><div class="eyebrow">Настройки обучения</div>
       <h2 style="margin-top:6px">Траектории, тесты и шкала оценок</h2>
       <p class="lead">Матрица «должность → курсы» задаёт, что назначается автоматически. Параметры тестирования и шкала оценок меняются без изменения кода.</p>
-    </div><button class="btn" data-go="chief">← В кабинет</button></div>
+    </div><button class="btn" data-go="chief">${ico('arrow-left')}В кабинет</button></div>
     <div id="adm-body"><p class="note">Загружаю…</p></div>`;
 }
 async function loadAdmin(){
@@ -809,7 +811,7 @@ function viewAbout(){
           <div style="flex:1;min-width:240px"><h3 style="font-size:16px">${esc(a.title)}</h3>
             <p class="note" style="margin-top:6px">№ ${esc(a.num)} от ${esc(a.act_date)}${a.reg?` · рег. № ${esc(a.reg)}`:''}</p></div>
           <div style="text-align:right"><div class="delta">${n}</div><div class="note">норм в курсах</div></div></div>
-        ${a.url?`<div class="srcline"><a href="${esc(a.url)}" target="_blank" rel="noopener">Открыть полный текст →</a></div>`:''}</div>`;}).join('')}</div>`;
+        ${a.url?`<div class="srcline"><a href="${esc(a.url)}" target="_blank" rel="noopener">Открыть полный текст ${ico('external-link')}</a></div>`:''}</div>`;}).join('')}</div>`;
 }
 
 /* ===== связывание ===== */
