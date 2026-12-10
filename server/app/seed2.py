@@ -175,6 +175,30 @@ def seed_materials():
         n += 2
     print(f"материалов: {n}")
 
+def load_materials(path):
+    """Файлы и ссылки тем из content/materials.json. Идемпотентно: ключ — тема + url.
+    Тема, которой нет в базе, пропускается (материал приедет, когда урок появится)."""
+    import json, os
+    if not os.path.exists(path):
+        return 0
+    with open(path, encoding="utf-8") as f:
+        items = json.load(f)
+    n = 0
+    for m in items:
+        if not db.q("SELECT 1 FROM lessons WHERE code=%s", (m["lesson"],), one=True):
+            continue
+        args = (m["title"], m.get("mime"), bool(m.get("required")), m.get("sort", 100))
+        if db.q("SELECT 1 FROM materials WHERE lesson_code=%s AND url=%s",
+                (m["lesson"], m["url"]), one=True):
+            db.ex("""UPDATE materials SET title=%s, mime=%s, required=%s, sort=%s
+                     WHERE lesson_code=%s AND url=%s""", args + (m["lesson"], m["url"]))
+        else:
+            db.ex("""INSERT INTO materials(lesson_code,kind,title,url,mime,required,sort)
+                     VALUES(%s,%s,%s,%s,%s,%s,%s)""",
+                  (m["lesson"], m["kind"], m["title"], m["url"], args[1], args[2], args[3]))
+        n += 1
+    return n
+
 if __name__ == "__main__":
     import os
     here = os.path.dirname(os.path.abspath(__file__))

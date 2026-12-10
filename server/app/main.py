@@ -48,6 +48,10 @@ async def _startup():
         structure.load_structure(sp)
         structure.absorb_direction2()
         _load_all_content(os.path.join(BASE, "content"))
+        try:   # файлы тем (презентации и т. п.); сбой не валит старт
+            seed2.load_materials(os.path.join(BASE, "content", "materials.json"))
+        except Exception:
+            logging.exception("load_materials: не загружены материалы тем")
         # матрица для планируемых курсов — один раз, чтобы правки руководителя не отменялись при рестарте
         if not db.q("""SELECT 1 FROM role_courses r JOIN courses c ON c.code=r.course_code
                        WHERE c.status='планируется' LIMIT 1""", one=True):
