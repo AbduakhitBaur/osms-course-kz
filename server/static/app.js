@@ -116,7 +116,7 @@ async function boot(){
   $('#btn-bell').onclick=()=>go({name:'notifs'});
   if(!ME.user.is_org_admin) $$('[data-view="chief"]').forEach(t=>t.style.display='none');
   if(!ME.user.is_region_admin) $$('[data-view="region"]').forEach(t=>t.style.display='none');
-  VIEW={name:'dash'}; render();
+  VIEW={name:'dash'}; history.replaceState({v:VIEW},''); render();
 }
 async function refresh(){ [P,D,L]=await Promise.all([api("/api/progress"),api("/api/dashboard"),api("/api/my-learning")]);
   const b=$('#btn-bell'); if(b) b.innerHTML=`${ico('bell')}${D.unread?`<i>${D.unread}</i>`:''}`; }
@@ -136,7 +136,28 @@ function render(){
   else el.innerHTML=(R[v.name]||viewDash)();
   bind();
 }
-const go=v=>{VIEW=v;SEARCH='';const s=$('#search');if(s)s.value='';render();scrollTop();};
+/* ===== история браузера: «Назад»/«Вперёд» ходят по экранам приложения ===== */
+let SV=null;   // закрывающая функция открытого просмотрщика слайдов (он тоже занимает шаг истории)
+const sameView=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const go=v=>{
+  const cur=history.state;
+  if(!(cur&&cur.v&&!cur.ex&&!cur.sv&&sameView(cur.v,v))){
+    history.replaceState({...(cur||{}),y:window.scrollY},'');   // запомнить прокрутку уходимого экрана
+    history.pushState({v},'');
+  }
+  VIEW=v;SEARCH='';const s=$('#search');if(s)s.value='';render();scrollTop();};
+if('scrollRestoration' in history) history.scrollRestoration='manual';
+window.addEventListener('popstate',e=>{
+  if(SV){ SV(); return; }                       // «Назад» закрывает презентацию
+  if(!ME.auth) return;
+  if(EX&&EX.mode==='exam'&&!confirm('Экзамен ещё не завершён. Выйти из него?')){
+    history.pushState({v:VIEW,ex:1},''); return; }   // остаться на экзамене
+  stopExam();
+  const s=e.state;
+  VIEW=(s&&s.v)||{name:'dash'}; SEARCH='';
+  const si=$('#search'); if(si) si.value='';
+  render(); window.scrollTo(0,(s&&s.y)||0);
+});
 
 /* ===== кабинет (разделы 3 и 14 ТЗ) ===== */
 function viewDash(){
@@ -422,6 +443,7 @@ async function startExam(ccode){
   let r; try{ r=await api('/api/exam/start',{course:ccode}); }catch(e){ alert(e.message); return; }
   EX={attempt:r.attempt,qs:r.questions,i:0,answers:{},results:{},course:ccode,
       left:(r.cfg.time_min||30)*60,cfg:r.cfg,timer:null,mode:'exam'};
+  history.pushState({v:VIEW,ex:1},'');   // шаг истории для экзамена: «Назад» спросит подтверждение
   EX.timer=setInterval(()=>{ EX.left--; const t=$('#timer');
     if(t){t.textContent=fmt(EX.left);t.classList.toggle('low',EX.left<=120);}
     if(EX.left<=0){clearInterval(EX.timer);finishExam(true);} },1000);
@@ -520,7 +542,8 @@ async function startDrill(){
   const r=await api('/api/drill/start',{direction:$('#d-dir').value,course:$('#d-course').value,
     level:$('#d-level').value,count:+$('#d-count').value});
   if(!r.questions.length){ $('#drill-note').textContent='По этим условиям вопросов не нашлось'; return; }
-  EX={qs:r.questions,i:0,answers:{},results:{},mode:'drill'}; drawQ();
+  EX={qs:r.questions,i:0,answers:{},results:{},mode:'drill'};
+  history.pushState({v:VIEW,ex:1},''); drawQ();
 }
 function finishDrill(){
   const total=EX.qs.length, right=Object.values(EX.results).filter(r=>r.right).length;
@@ -851,14 +874,19 @@ async function openSlides(deck,title,mid){
     preload(i+1); preload(i-1);
     if(i===n&&!marked&&mid){ marked=true; api(`/api/material/${mid}/viewed`,{}).catch(()=>{}); }
   }
+  let closing=false;
+  // закрытие пользователем идёт через историю, чтобы шаг просмотрщика не оставался в ней лишним
+  function uiClose(){ if(closing) return; closing=true;
+    if(history.state&&history.state.sv) history.back(); else close(); }
   function close(){
+    SV=null; closing=true;
     document.removeEventListener('keydown',onKey,true);
     if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
     ov.remove(); document.body.classList.remove('sv-lock');
     if(prevFocus&&prevFocus.focus) prevFocus.focus();
   }
   function onKey(e){
-    if(e.key==='Escape'){ e.preventDefault(); close(); }
+    if(e.key==='Escape'){ e.preventDefault(); uiClose(); }
     else if(e.key==='ArrowRight'||e.key==='PageDown'){ e.preventDefault(); show(i+1); }
     else if(e.key==='ArrowLeft'||e.key==='PageUp'){ e.preventDefault(); show(i-1); }
     else if(e.key==='Home'){ e.preventDefault(); show(1); }
@@ -874,7 +902,9 @@ async function openSlides(deck,title,mid){
   }
   document.addEventListener('keydown',onKey,true);
   prev.onclick=()=>show(i-1); next.onclick=()=>show(i+1);
-  ov.querySelector('[data-sv=x]').onclick=close;
+  ov.querySelector('[data-sv=x]').onclick=uiClose;
+  history.pushState({...(history.state||{}),sv:1},'');   // «Назад» закроет презентацию, а не уйдёт со страницы
+  SV=close;
   ov.querySelector('[data-sv=fs]').onclick=()=>{
     if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
     else if(ov.requestFullscreen) ov.requestFullscreen().catch(()=>{}); };
