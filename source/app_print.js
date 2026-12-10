@@ -21,7 +21,7 @@ function viewCoursePrint(courseId){
       <p>Нажмите «Печать / сохранить PDF» и выберите «Сохранить как PDF» в окне печати. Для чистого документа отключите колонтитулы браузера.</p>
       <div class="row">
         <button class="btn primary" id="btn-print-course">Печать / сохранить PDF</button>
-        <button class="btn" data-course="${c.id}">← К курсу</button>
+        <button class="btn" data-course="${c.id}"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>К курсу</button>
       </div>
     </div>
     <article class="course-document">

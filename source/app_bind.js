@@ -55,7 +55,7 @@ function viewAbout(){
         </div>
         <div style="text-align:right"><div class="delta">${qn}</div><div class="note">вопросов</div></div>
       </div>
-      <div class="srcline"><a href="${a.url}" target="_blank" rel="noopener">Открыть полный текст в «Әділет» →</a></div></div>`;
+      <div class="srcline"><a href="${a.url}" target="_blank" rel="noopener">Открыть полный текст в «Әділет» <svg class="ic" aria-hidden="true"><use href="#i-external-link"/></svg></a></div></div>`;
   }).join('');
   return `<div class="hd"><div class="grow">
       <div class="eyebrow">Откуда взят материал</div>

@@ -62,7 +62,7 @@ function viewDirection(dirId){
         <h2 style="margin-top:6px">${esc(d.title)}</h2>
         <p class="lead">${esc(d.desc)}</p>
       </div>
-      <button class="btn" data-go="catalog">← Все направления</button></div>
+      <button class="btn" data-go="catalog"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>Все направления</button></div>
     <div class="stack">${items}</div>`;
 }
 
@@ -106,7 +106,7 @@ function viewCourse(courseId){
         <h2 style="margin-top:6px">${esc(c.title)}</h2>
         <p class="lead">${esc(c.intro)}</p>
       </div>
-      <button class="btn" data-dir="${d.id}">← К направлению</button></div>
+      <button class="btn" data-dir="${d.id}"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>К направлению</button></div>
     <div><button class="btn" data-course-print="${c.id}">Материалы курса в PDF</button></div>
     ${status}
     <div class="stack">${lessons}</div>
@@ -138,7 +138,7 @@ function viewLesson(lessonId){
         <div class="quote">${esc(cd.norm)}</div>
         <div class="plain"><b>На практике</b><span>${esc(cd.plain)}</span></div>
         <div class="srcline"><span>№ ${esc(a.num)} от ${esc(a.date)} · рег. № ${esc(a.reg)}</span>
-          <a href="${a.url}" target="_blank" rel="noopener">Открыть акт в «Әділет» →</a></div>
+          <a href="${a.url}" target="_blank" rel="noopener">Открыть акт в «Әділет» <svg class="ic" aria-hidden="true"><use href="#i-external-link"/></svg></a></div>
       </div></div>`;
   }).join('');
   return `<div class="hd">
@@ -148,7 +148,7 @@ function viewLesson(lessonId){
         <p class="lead">${esc(l.intro)}</p>
         <div class="row" style="gap:6px;margin-top:8px">${levelChip(l.level)}</div>
       </div>
-      <button class="btn" data-course="${c.id}">← К курсу</button></div>
+      <button class="btn" data-course="${c.id}"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>К курсу</button></div>
     <div><button class="btn" data-course-print="${c.id}">Материалы всего курса в PDF</button></div>
     ${video}${cards}
     <div class="panel panel-pad row" style="justify-content:space-between">

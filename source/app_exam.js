@@ -42,7 +42,7 @@ function drawQ(){
       </div>
       <p class="t">${esc(q.e)}</p>
       <div class="srcline"><span>${actLine(a)}</span>
-        <a href="${a.url}" target="_blank" rel="noopener">Первоисточник →</a>
+        <a href="${a.url}" target="_blank" rel="noopener">Первоисточник <svg class="ic" aria-hidden="true"><use href="#i-external-link"/></svg></a>
         <button class="btn sm ghost" id="btn-complain" style="margin-left:auto">Оспорить вопрос</button></div>
       <div id="complain-msg" class="note" style="margin-top:8px"></div></div>` : '';
   const last = EX.i === EX.qs.length - 1;
@@ -109,7 +109,7 @@ function finish(byTime){
           <div class="plain" style="margin-top:10px"><b>Верно</b><span>${esc(q.o[q.c])}</span></div>
           <p class="note" style="margin-top:10px;color:var(--ink-2)">${esc(q.e)}</p>
           <div class="srcline"><span>№ ${esc(a.num)} от ${esc(a.date)}</span>
-            <a href="${a.url}" target="_blank" rel="noopener">Первоисточник →</a>
+            <a href="${a.url}" target="_blank" rel="noopener">Первоисточник <svg class="ic" aria-hidden="true"><use href="#i-external-link"/></svg></a>
             <button class="btn sm ghost" data-lesson="${q.l}" style="margin-left:auto">К уроку</button></div>
           </div></div>`; }).join('')}</div></div>` : '';
 
