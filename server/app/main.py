@@ -490,4 +490,10 @@ def healthz():
 
 @app.get("/")
 def index():
-    return FileResponse(os.path.join(STATIC, "index.html"))
+    """Главная страница. Версия app.js в ссылке меняется вместе с файлом, а сама страница
+    не кэшируется: иначе браузер годами держит старый скрипт и не видит обновлений."""
+    with open(os.path.join(STATIC, "index.html"), encoding="utf-8") as f:
+        html = f.read()
+    ver = int(os.path.getmtime(os.path.join(STATIC, "app.js")))
+    html = html.replace('src="/static/app.js"', f'src="/static/app.js?v={ver}"')
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
