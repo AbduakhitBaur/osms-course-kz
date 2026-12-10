@@ -190,6 +190,9 @@ def load_materials(path):
         if m.get("replaces"):   # прежняя запись (например, файл, заменённый просмотрщиком)
             db.ex("DELETE FROM materials WHERE lesson_code=%s AND url=%s",
                   (m["lesson"], m["replaces"]))
+        if m.get("moved_from"):  # материал перенесён из другой темы: убрать запись там
+            db.ex("DELETE FROM materials WHERE lesson_code=%s AND url=%s",
+                  (m["moved_from"], m["url"]))
         args = (m["title"], m.get("mime"), bool(m.get("required")), m.get("sort", 100))
         if db.q("SELECT 1 FROM materials WHERE lesson_code=%s AND url=%s",
                 (m["lesson"], m["url"]), one=True):
