@@ -9,5 +9,50 @@
     "sort": 30,
     "moved_from": "P1",
     "replaces": "/static/materials/skrininghi-algoritm-pmsp.pdf"
+  },
+  {
+    "lesson": "V1",
+    "kind": "slides",
+    "title": "Презентация «Вакцинация и иммунопрофилактика: стандарты и безопасность» (Приказы № 150/2023, № ҚР ДСМ-146/2020, № ҚР ДСМ-289/2020)",
+    "url": "deck:vakcinaciya-immunoprofilaktika",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "D1",
+    "kind": "slides",
+    "title": "Презентация «Динамическое наблюдение хронических пациентов» (Приказы № ҚР ДСМ-149/2020, № ҚР ДСМ-109/2020)",
+    "url": "deck:dinamicheskoe-nablyudenie-hronicheskih",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "K02.2.7",
+    "kind": "slides",
+    "title": "Презентация «Здоровый образ жизни и профилактическое консультирование» (Приказ № 381/2011)",
+    "url": "deck:zdorovyj-obraz-zhizni-konsultirovanie",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "P1",
+    "kind": "slides",
+    "title": "Презентация «Маршрут профилактического осмотра детей: от списка до диагноза» (Приказ № ҚР ДСМ-264/2020)",
+    "url": "deck:marshrut-detskogo-profosmotra",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "V2",
+    "kind": "slides",
+    "title": "Презентация «Профилактика инфекционных заболеваний: туберкулёз и ВИЧ» (Приказы № ҚР ДСМ-214/2020, № ҚР ДСМ-137/2020, № ҚР ДСМ-204/2020)",
+    "url": "deck:profilaktika-infekcionnyh-tb-vich",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
   }
 ]
