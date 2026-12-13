@@ -28,6 +28,18 @@ def test_load_content_fills_directories_and_is_idempotent(db, tmp_path):
     assert db.q("SELECT count(*) n FROM cards WHERE lesson_code='F1'", one=True)["n"] == 1
     assert db.q("SELECT count(*) n FROM questions WHERE lesson_code='F1'", one=True)["n"] == 3
 
+def test_course_with_published_module_becomes_published(db, tmp_path):
+    structure.load_structure(PATH); structure.absorb_direction2()
+    d = content("K06.1.1"); d["lessons"][0]["course"] = "K06.1"
+    structure.load_content(write(tmp_path, d))
+    st = lambda c: db.q("SELECT status FROM courses WHERE code=%s", (c,), one=True)["status"]
+    assert st("K06.1") == "опубликован"           # иначе каталог показывает «Скоро», а экзамен закрыт
+    assert st("K06.2") == "планируется"           # в курсе без уроков ничего не меняется
+    assert db.q("SELECT count(*) n FROM exam_settings WHERE course_code='K06.1'", one=True)["n"] == 1
+    d["lessons"][0]["status"] = "планируется"; d["lessons"][0]["course"] = "K06.2"; d["lessons"][0]["module"] = "K06.2.1"
+    structure.load_content(write(tmp_path, d))
+    assert st("K06.2") == "планируется"           # урок не опубликован — курс не открывается
+
 def test_load_content_refuses_link_module(db, tmp_path):
     structure.load_structure(PATH)
     with pytest.raises(ValueError, match="K14.2.2"):

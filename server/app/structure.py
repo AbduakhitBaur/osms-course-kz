@@ -139,6 +139,12 @@ def load_content(path):
                         (q["id"], q["l"], q.get("g", 1), q["q"], json.dumps(q["o"], ensure_ascii=False),
                          q["c"], q.get("e"), q.get("a"), q.get("p")))
         for course in {l["course"] for l in d.get("lessons", [])}:
+            # курс с хотя бы одним опубликованным модулем открыт для слушателей (остальные модули в нём «скоро»);
+            # без этого каталог показывает «Скоро» и состав, а экзамен/назначение блокируются
+            cur.execute("""UPDATE courses SET status='опубликован'
+                           WHERE code=%s AND status='планируется'
+                             AND EXISTS (SELECT 1 FROM modules WHERE course_code=%s AND status='опубликован')""",
+                        (course, course))
             _exam_settings(cur, course, refresh=True)
     return {"acts": len(d.get("acts", {})), "lessons": len(d.get("lessons", [])),
             "cards": n_cards, "questions": len(d.get("questions", []))}
