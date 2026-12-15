@@ -1,5 +1,5 @@
 """Строит server/structure.json из xlsx fit-gap (листы «Курсы (раскладка)», «Курсы (итог)», «Темы (189)»).
-Лист даёт 19/53/189; structure_extra.json дописывает добавки (d20 «ЛВН» и курс K06.5): 20/58/204.
+Лист даёт 19/53/189; structure_extra.json дописывает добавки (d20 «ЛВН», курс K06.5 и d21 «Онкология»): 21/63/218.
 Запуск: python3 server/tools/build_structure.py [xlsx] [out.json]  (нужен openpyxl, в venv lms его нет)."""
 import json, os, re, sys
 import openpyxl
