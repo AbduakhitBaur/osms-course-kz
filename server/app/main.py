@@ -2,7 +2,7 @@ import os, json, random, asyncio, glob, logging, datetime as dt
 from fastapi import FastAPI, Request, HTTPException, Body
 from fastapi.responses import FileResponse, JSONResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
-from . import db, auth, logic, api2, video, structure, seed2
+from . import db, auth, logic, api2, video, structure, seed2, verify_page
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATIC = os.path.join(BASE, "static")
@@ -443,7 +443,7 @@ def qr(code: str, request: Request):
         raise HTTPException(503, "Генерация QR недоступна")
 
 @app.get("/verify/{code}", response_class=HTMLResponse)
-def verify(code: str):
+def verify(code: str, request: Request):
     row = db.q("""SELECT ct.code, ct.pct, ct.issued_at, ct.valid_until, ct.revoked,
                          u.full_name, o.name AS org, c.title AS course, r.title AS role
                   FROM certificates ct JOIN users u ON u.id=ct.user_id
@@ -451,36 +451,10 @@ def verify(code: str):
                   JOIN courses c ON c.code=ct.course_code
                   LEFT JOIN roles r ON r.id=u.role_id
                   WHERE ct.code=%s""", (code,), one=True)
-    css = ("<style>body{font-family:ui-sans-serif,-apple-system,Segoe UI,Roboto,sans-serif;background:#F5F7F7;"
-           "color:#16232B;margin:0;padding:40px 20px;display:flex;justify-content:center}"
-           ".c{background:#fff;border:1px solid #D7E0E0;border-radius:12px;padding:32px;max-width:560px;width:100%;"
-           "box-shadow:0 8px 24px -12px rgba(22,35,43,.18)}h1{font-size:20px;margin:0 0 6px}"
-           ".ok{color:#2E7D53;font-weight:700}.bad{color:#B03A3A;font-weight:700}"
-           "dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:20px 0 0;font-size:15px}"
-           "dt{color:#74868D}dd{margin:0;font-weight:600}"
-           ".mono{font-family:ui-monospace,Menlo,monospace}"
-           "@media(prefers-color-scheme:dark){body{background:#0F171C;color:#E7EDEE}"
-           ".c{background:#16212A;border-color:#2A3A44}dt{color:#7D8F97}}</style>")
-    if not row:
-        return HTMLResponse(css + f'<div class="c"><h1>Сертификат не найден</h1>'
-                                  f'<p>Код <span class="mono">{code}</span> отсутствует в реестре.</p></div>', 404)
-    today = dt.date.today()
-    valid = (not row["revoked"]) and row["valid_until"] >= today
-    status = ('<span class="ok">действителен</span>' if valid else
-              '<span class="bad">' + ("отозван" if row["revoked"] else "истёк") + "</span>")
-    return HTMLResponse(css + f"""<div class="c">
-      <h1>Проверка сертификата</h1>
-      <p>Статус: {status}</p>
-      <dl>
-        <dt>Номер</dt><dd class="mono">{row['code']}</dd>
-        <dt>ФИО</dt><dd>{row['full_name']}</dd>
-        <dt>Должность</dt><dd>{row['role'] or '—'}</dd>
-        <dt>Организация</dt><dd>{row['org']}</dd>
-        <dt>Курс</dt><dd>{row['course']}</dd>
-        <dt>Результат</dt><dd>{row['pct']}%</dd>
-        <dt>Выдан</dt><dd>{row['issued_at']:%d.%m.%Y}</dd>
-        <dt>Действителен до</dt><dd>{row['valid_until']:%d.%m.%Y}</dd>
-      </dl></div>""")
+    lang = verify_page.pick_lang(request.query_params.get("lang"), request.cookies.get("lang"),
+                                 request.headers.get("accept-language"))
+    page, status = verify_page.render(row, code, lang)
+    return HTMLResponse(page, status, headers={"Vary": "Accept-Language, Cookie"})
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
