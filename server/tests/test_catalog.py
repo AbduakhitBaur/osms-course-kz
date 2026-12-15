@@ -20,7 +20,7 @@ def api(db):
 def test_content_has_statuses_links_counters(api):
     d = api.get("/api/content").json()
     dirs = {x["code"]: x for x in d["directions"]}
-    assert len(dirs) == 19
+    assert len(dirs) == 20
     assert dirs["d02"]["total_modules"] > 0
     assert 0 < dirs["d02"]["published_count"] < dirs["d02"]["total_modules"]
     assert dirs["d09"]["published_count"] == 0

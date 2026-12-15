@@ -1,4 +1,5 @@
 """Строит server/structure.json из xlsx fit-gap (листы «Курсы (раскладка)», «Курсы (итог)», «Темы (189)»).
+Лист даёт 19/53/189; structure_extra.json дописывает добавки (d20 «ЛВН» и курс K06.5): 20/58/204.
 Запуск: python3 server/tools/build_structure.py [xlsx] [out.json]  (нужен openpyxl, в venv lms его нет)."""
 import json, os, re, sys
 import openpyxl
@@ -6,6 +7,7 @@ import openpyxl
 XLSX = ("/Users/yerzhanserikbayev/Library/CloudStorage/GoogleDrive-yserikbayev@gmail.com/My Drive/"
         "00 Проекты/Medical LMS/03_Артефакты/Fit-gap_перечень_направлений_vs_портал_2026-10-18.xlsx")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "structure.json")
+EXTRA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "structure_extra.json")
 
 def rows(wb, name):
     return [r for r in list(wb[name].iter_rows(values_only=True))[1:] if r[0] is not None]
@@ -42,8 +44,13 @@ def build(xlsx):
             mods = [m for m in modules if m["course"] == r[0]]
             assert (len(mods), sum("link_module" in m for m in mods)) == (r[4], r[5]), r[0]
     assert (len(directions), len(courses), len(modules)) == (19, 53, 189)
-    return {"source": os.path.basename(xlsx), "directions": list(directions.values()),
-            "courses": list(courses.values()), "modules": modules}
+    out = {"source": os.path.basename(xlsx), "directions": list(directions.values()),
+           "courses": list(courses.values()), "modules": modules}
+    with open(EXTRA, encoding="utf-8") as f:   # направления поверх листа: d20 «ЛВН»
+        extra = json.load(f)
+    for k in ("directions", "courses", "modules"):
+        out[k] += extra[k]
+    return out
 
 if __name__ == "__main__":
     d = build(sys.argv[1] if len(sys.argv) > 1 else XLSX)
