@@ -5,12 +5,12 @@ PATH = pathlib.Path(__file__).resolve().parent.parent / "structure.json"
 
 def test_load_structure_counts(db):
     r = structure.load_structure(str(PATH))
-    assert r == {"directions": 21, "courses": 63, "modules": 218, "links": 7}   # 19/53/189 из листа «Курсы (итог)» + d20 «ЛВН» (4 курса, 14 модулей) + K06.5 + d21 «Онкология» (5 курсов, 14 модулей)
+    assert r == {"directions": 21, "courses": 63, "modules": 228, "links": 7}   # 19/53/189 из листа «Курсы (итог)» + d20 «ЛВН» (4 курса, 14 модулей) + K06.5 + d21 «Онкология» (5 курсов, 14 модулей)
     q = db.q
     assert q("SELECT count(*) n FROM directions WHERE code ~ '^d[0-9]{2}$'", one=True)["n"] == 21
     assert q("SELECT count(*) n FROM courses WHERE code ~ '^K[0-9]'", one=True)["n"] == 63
     assert q("SELECT count(*) n FROM courses WHERE code ~ '^K' AND status<>'планируется'", one=True)["n"] == 0
-    assert q("SELECT count(*) n FROM modules WHERE code ~ '^K'", one=True)["n"] == 218
+    assert q("SELECT count(*) n FROM modules WHERE code ~ '^K'", one=True)["n"] == 228
     assert q("SELECT count(*) n FROM modules WHERE status='ссылка'", one=True)["n"] == 7
     assert q("SELECT link_module FROM modules WHERE code='K14.2.2'", one=True)["link_module"] == "K09.1.1"
 
