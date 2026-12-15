@@ -494,6 +494,7 @@ def index():
     не кэшируется: иначе браузер годами держит старый скрипт и не видит обновлений."""
     with open(os.path.join(STATIC, "index.html"), encoding="utf-8") as f:
         html = f.read()
-    ver = int(os.path.getmtime(os.path.join(STATIC, "app.js")))
-    html = html.replace('src="/static/app.js"', f'src="/static/app.js?v={ver}"')
+    for js in ("app.js", "i18n.js", "i18n-titles.js"):   # i18n*.js — переводы интерфейса на казахский
+        ver = int(os.path.getmtime(os.path.join(STATIC, js)))
+        html = html.replace(f'src="/static/{js}"', f'src="/static/{js}?v={ver}"')
     return HTMLResponse(html, headers={"Cache-Control": "no-cache"})

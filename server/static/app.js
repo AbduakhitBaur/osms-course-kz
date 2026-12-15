@@ -116,6 +116,16 @@ function bindTheme(){
     $$('[data-theme-set]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.themeSet===themeMode()))); });
 }
 
+/* язык интерфейса: Рус / Қаз (сам перевод — в i18n.js) */
+const langSeg=()=>`<div class="seg lang" role="group" aria-label="Язык интерфейса">${
+  [['ru','Рус'],['kk','Қаз']].map(([k,t])=>
+    `<button type="button" data-lang="${k}" lang="${k}" aria-pressed="${I18N.lang()===k}">${t}</button>`).join('')}</div>`;
+function bindLang(){
+  $$('[data-lang]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); I18N.set(b.dataset.lang);
+    $$('[data-lang]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.lang===I18N.lang()))); });
+}
+const drawLang=()=>{ const el=$('#hw-lang'); if(el){ el.innerHTML=langSeg(); bindLang(); } };
+
 /* всплывающие панели шапки */
 function closePops(){
   $$('.hw .pop').forEach(p=>p.classList.add('hidden'));
@@ -143,6 +153,7 @@ function drawUser(){
         <button class="pm-i" role="menuitem" data-nav-pm="help">${ico('life-buoy')}Помощь и поддержка</button>
         <div class="pm-s"></div>
         <div class="pm-th"><small>Тема оформления</small>${themeSeg()}</div>
+        <div class="pm-th pm-lang"><small>Язык интерфейса</small>${langSeg()}</div>
         <div class="pm-s"></div>
         <button class="pm-i out" role="menuitem" id="btn-out">${ico('log-out')}Выйти</button>
       </div></div>`;
@@ -150,7 +161,7 @@ function drawUser(){
   $$('[data-nav-pm]').forEach(b=>b.onclick=()=>{ closePops(); stopExam(); go({name:b.dataset.navPm}); });
   $('#btn-out').onclick=async()=>{ await api('/api/logout',{}); location.reload(); };
   $('#pm').onclick=e=>e.stopPropagation();
-  bindTheme();
+  bindTheme(); bindLang();
 }
 
 function drawBell(open){
@@ -215,7 +226,7 @@ function moveSel(d){
 const drawerOpen=o=>{ $('#side').classList.toggle('open',o); $('#scrim').classList.toggle('show',o);
   $('#btn-menu').setAttribute('aria-expanded',String(o)); };
 
-function buildShell(){ drawNav(); drawUser(); drawBell(); }
+function buildShell(){ drawNav(); drawUser(); drawBell(); drawLang(); }
 function initShell(){
   const si=$('#search');
   si.addEventListener('input',()=>{ const v=si.value;
@@ -247,8 +258,8 @@ function initShell(){
 function renderAuth(mode='login'){
   document.body.classList.add('authmode');
   const roles=(ME.roles||[]).map(r=>`<option value="${esc(r.code)}">${esc(r.title)}</option>`).join('');
-  $('#app').innerHTML=`<div class="authwrap"><div class="panel authcard">
-      <div class="eyebrow">Обучение медперсонала по НПА РК</div>
+  $('#app').innerHTML=`<div class="authwrap"><div class="panel authcard">${langSeg()}
+      <div class="eyebrow" style="padding-right:110px">Обучение медперсонала по НПА РК</div>
       <h2 style="margin-top:8px">${mode==='login'?'Вход в систему':'Регистрация'}</h2>
       <p class="note" style="margin-top:6px">${mode==='login'
         ? 'Программа обучения подбирается по вашей должности автоматически.'
@@ -268,6 +279,7 @@ function renderAuth(mode='login'){
         <button class="btn primary" id="btn-auth">${mode==='login'?'Войти':'Зарегистрироваться'}</button>
         <button class="linkbtn" id="btn-switch">${mode==='login'?'Нет учётной записи — зарегистрироваться':'Уже есть учётная запись — войти'}</button>
       </div></div></div>`;
+  bindLang();
   $('#btn-switch').onclick=()=>renderAuth(mode==='login'?'reg':'login');
   $('#btn-auth').onclick=async()=>{
     const err=$('#auth-err'); err.textContent='';
@@ -751,9 +763,10 @@ function finishDrill(){
 /* ===== поиск: общий источник для подсказок в шапке и страницы результатов ===== */
 function searchHits(term){
   const t=term.toLowerCase(), hits=[];
-  C.courses.filter(isPub).forEach(c=>{ if(c.title.toLowerCase().includes(t)||(c.intro||'').toLowerCase().includes(t))
+  const kk=s=>I18N.lang()==='kk'&&I18N.kk(s).toLowerCase().includes(t);   // в казахском режиме ищем и по казахским названиям
+  C.courses.filter(isPub).forEach(c=>{ if(c.title.toLowerCase().includes(t)||kk(c.title)||(c.intro||'').toLowerCase().includes(t))
     hits.push({type:'Курс',title:c.title,sub:dirById(c.direction_code).title,act:`data-course="${c.code}"`,go:{name:'course',course:c.code}});});
-  C.lessons.forEach(l=>{ if(l.title.toLowerCase().includes(t)||(l.intro||'').toLowerCase().includes(t))
+  C.lessons.forEach(l=>{ if(l.title.toLowerCase().includes(t)||kk(l.title)||(l.intro||'').toLowerCase().includes(t))
     hits.push({type:'Тема',title:l.title,sub:courseById(l.course_code).title,act:`data-lesson="${l.code}"`,go:{name:'lesson',lesson:l.code}});});
   C.lessons.forEach(l=>(l.cards||[]).forEach(card=>{
     if((card.norm||'').toLowerCase().includes(t)||(card.plain||'').toLowerCase().includes(t)){
@@ -852,7 +865,7 @@ async function loadEmployees(){
   const deps=[...new Set(r.people.map(empDep))].sort();
   el.innerHTML=`<div class="toolbar">
       <input class="mini grow" id="emp-q" type="search" placeholder="Поиск по ФИО, e-mail, должности" aria-label="Поиск сотрудника">
-      <select class="mini" id="emp-dep" aria-label="Подразделение"><option value="">Все подразделения</option>${deps.map(d=>`<option>${esc(d)}</option>`).join('')}</select>
+      <select class="mini" id="emp-dep" aria-label="Подразделение"><option value="">Все подразделения</option>${deps.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('')}</select>
       <select class="mini" id="emp-st" aria-label="Статус"><option value="">Все статусы</option><option value="over">С просрочкой</option>
         <option value="none">Не начали обучение</option><option value="done">Обязательное пройдено</option></select>
       <span class="note" id="emp-cnt"></span></div>
@@ -974,7 +987,7 @@ async function loadAssign(){
     <div class="panel panel-pad"><div class="eyebrow">Сотрудники</div>
       <div class="toolbar" style="margin-top:12px">
         <input class="mini grow" id="pk-q" type="search" placeholder="Поиск по ФИО или должности" aria-label="Поиск сотрудника">
-        <select class="mini" id="pk-dep" aria-label="Подразделение"><option value="">Все подразделения</option>${deps.map(d=>`<option>${esc(d)}</option>`).join('')}</select>
+        <select class="mini" id="pk-dep" aria-label="Подразделение"><option value="">Все подразделения</option>${deps.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join('')}</select>
         <label class="row" style="gap:6px"><input type="checkbox" id="pk-all"> выбрать показанных</label></div>
       <div class="picklist" id="pick"></div>
       <p class="note" id="pk-cnt" style="margin-top:8px"></p></div>
@@ -1142,7 +1155,7 @@ async function loadAdmin(){
   el.innerHTML=`
     <div class="block"><h3 class="bh">Матрица «должность → курсы»</h3>
       <div class="tblwrap"><table class="matrix"><thead><tr><th>Должность</th>
-        ${r.courses.map(c=>`<th title="${esc(c.title)}">${esc(c.title.slice(0,26))}</th>`).join('')}</tr></thead>
+        ${r.courses.map(c=>`<th title="${esc(c.title)}"><span style="display:block;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.title)}</span></th>`).join('')}</tr></thead>
         <tbody>${r.roles.map(role=>`<tr><td><b>${esc(role.title)}</b></td>
           ${r.courses.map(c=>{const m=mk(role.code,c.code);
             return `<td><select class="mini mx" data-role="${role.code}" data-course="${c.code}">
@@ -1221,11 +1234,15 @@ function viewSettings(){
       <div class="row" style="margin-top:16px"><button class="btn primary" id="btn-profile">Сохранить</button><span class="note" id="s-msg" aria-live="polite"></span></div></div>
       <div class="stack"><div class="panel panel-pad"><div class="eyebrow">Оформление</div>
         <p class="note" style="margin:10px 0 12px">«Авто» повторяет тему вашей системы.</p>${themeSeg()}
+        <div class="eyebrow" style="margin-top:20px">Язык интерфейса</div>
+        <div style="margin-top:10px">${langSeg()}</div>
+        <p class="note" style="margin-top:8px">Перевод на казахский язык проходит проверку. Нормы НПА и тексты уроков пока приводятся на русском языке.</p>
         <label class="row" style="gap:8px;margin-top:16px"><input type="checkbox" id="s-compact" ${document.documentElement.classList.contains('sb-compact')?'checked':''}>
           Компактное боковое меню (только значки)</label></div></div></div>`;
 }
 async function loadSettings(){
   bindTheme();
+  bindLang();
   const cb=$('#s-compact'); if(cb) cb.onchange=()=>$('#btn-compact').click();
   try{ const roles=await api('/api/roles'), sel=$('#s-role'), cur=ME.user.role_code||'';
     if(sel) sel.innerHTML=`<option value="">— не указана —</option>`+roles.map(r=>`<option value="${esc(r.code)}" ${r.code===cur?'selected':''}>${esc(r.title)}</option>`).join('');

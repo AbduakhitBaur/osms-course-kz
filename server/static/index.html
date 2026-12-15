@@ -426,6 +426,11 @@ div.crumb{border-bottom:0;font-size:13px;color:var(--ink-3)}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--accent-ink);box-shadow:0 1px 2px rgba(15,23,42,.1)}
 .pm-th{padding:8px 10px 10px}
 .pm-th small{display:block;font-size:12px;color:var(--ink-3);margin-bottom:6px}
+.seg.lang button{padding:5px 10px;letter-spacing:.01em}
+.hw-lang{display:flex;align-items:center}
+@media (max-width:759px){.hw-lang{display:none}}
+.authwrap .seg.lang{position:absolute;top:14px;right:14px}
+.authcard{position:relative}
 .pm-th .seg{width:100%}
 .pm-th .seg button{flex:1;justify-content:center;padding:6px 4px}
 .scrim{display:none}
@@ -566,6 +571,7 @@ body.authmode #app{width:100%}
         <div class="sdrop hidden" id="sdrop" role="listbox" aria-label="Результаты поиска"></div>
       </div>
       <div class="tb-sp"></div>
+      <div class="hw hw-lang" id="hw-lang"></div>
       <div class="hw" id="hw-bell"></div>
       <div class="hw" id="hw-user"></div>
     </header>
@@ -577,5 +583,7 @@ body.authmode #app{width:100%}
   </div>
 </div>
 <div class="scrim" id="scrim"></div>
+<script src="/static/i18n-titles.js"></script>
+<script src="/static/i18n.js"></script>
 <script src="/static/app.js"></script>
 </body></html>
