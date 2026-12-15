@@ -22,11 +22,11 @@ def test_full_flow(client, db, tmp_path):
     # назначение по роли: K02.3 обязательный
     prog = client.get("/api/progress").json()
     assert any(a["course_code"] == "K02.3" and a["kind"] == "mandatory" for a in prog["assignments"])
-    # каталог: 21 / 63 / 228 в структуре (19/53/189 по листу + d20 «ЛВН» + K06.5 + d21 «Онкология» + 10 модулей-расширений), планируемое не открывается
+    # каталог: 21 / 63 / 229 в структуре (19/53/189 по листу + d20 «ЛВН» + K06.5 + d21 «Онкология» + 11 модулей-расширений), планируемое не открывается
     d = client.get("/api/content").json()
     assert len(d["directions"]) == 21
     assert db.q("SELECT count(*) n FROM courses WHERE status<>'архив' AND code ~ '^K[0-9]+\\.[0-9]+$'", one=True)["n"] == 63
-    assert db.q("SELECT count(*) n FROM modules WHERE code ~ '^K[0-9]+\\.[0-9]+\\.[0-9]+$'", one=True)["n"] == 228
+    assert db.q("SELECT count(*) n FROM modules WHERE code ~ '^K[0-9]+\\.[0-9]+\\.[0-9]+$'", one=True)["n"] == 229
     assert client.post("/api/exam/start", json={"course": "K09.1"}).status_code == 409
     # урок направления 2: карточки, слот видео пуст
     les = {l["code"]: l for l in d["lessons"]}["V1"]
