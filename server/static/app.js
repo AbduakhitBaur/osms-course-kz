@@ -63,6 +63,186 @@ const stateChip=st=>`<span class="chip ${ST_CHIP[st]}">${
   {completed:'Завершён',in_progress:'В процессе',not_started:'Не начат',failed:'Не пройден',
    overdue:'Просрочен',repeat_required:'Требует повтора'}[st]}</span>`;
 
+/* ===== оболочка: боковое меню, шапка, поиск, уведомления, профиль ===== */
+const isOrg=()=>!!(ME.user&&ME.user.is_org_admin), isReg=()=>!!(ME.user&&ME.user.is_region_admin);
+/* разделы меню; ok() — показывать ли раздел этому пользователю (права как на сервере) */
+const NAV=[
+  {g:'Обучение',items:[
+    {v:'dash',t:'Главная',i:'house'},
+    {v:'learning',t:'Моё обучение',i:'book-open',bdg:()=>D&&D.counts?D.counts.overdue:0},
+    {v:'catalog',t:'Каталог курсов',i:'layout-grid'},
+    {v:'drill',t:'Тестирование',i:'clipboard-check'},
+    {v:'favorites',t:'Избранное',i:'star'},
+    {v:'certs',t:'Сертификаты',i:'award'}]},
+  {g:'Ресурсы',items:[{v:'about',t:'База знаний НПА',i:'scale'}]},
+  {g:'Управление',items:[
+    {v:'chief',t:'Кабинет руководителя',i:'briefcase',ok:isOrg},
+    {v:'employees',t:'Сотрудники',i:'users',ok:isOrg},
+    {v:'analytics',t:'Аналитика',i:'chart-no-axes-column',ok:()=>isOrg()||isReg()},
+    {v:'assign',t:'Назначение обучения',i:'user-plus',ok:isOrg},
+    {v:'admin',t:'Управление контентом',i:'layers',ok:isOrg},
+    {v:'billing',t:'Подписка',i:'credit-card',ok:isOrg}]}];
+const NAV_BOTTOM=[{v:'settings',t:'Настройки',i:'settings'},{v:'help',t:'Помощь и поддержка',i:'life-buoy'}];
+const NOTIF_ICON={assigned:'pin',due_soon:'hourglass',overdue:'triangle-alert',result:'chart-no-axes-column',certificate:'award',cert_expiring:'clock',repeat:'repeat'};
+/* какой пункт меню подсвечивать на вложенных экранах */
+const navKey=v=>({direction:'catalog',course:'catalog',lesson:'catalog',cert:'certs',region:'analytics'})[v.name]||v.name;
+const initials=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase()||'?';
+
+function navBtn(it,cur){
+  const b=it.bdg?it.bdg():0;
+  return `<button class="ni${b?' has-bdg':''}" data-nav="${it.v}" title="${esc(it.t)}"${it.v===cur?' aria-current="page"':''}>${ico(it.i)}<span class="lbl">${esc(it.t)}</span>${b?`<span class="bdg crit" title="Просрочено курсов: ${b}">${b}</span>`:''}</button>`;
+}
+function drawNav(){
+  if(!ME.auth||!ME.user) return;
+  const cur=navKey(VIEW);
+  $('#nav').innerHTML=NAV.map(g=>{
+    const its=g.items.filter(i=>!i.ok||i.ok());
+    return its.length?`<div class="ng"><div class="ng-t">${esc(g.g)}</div>${its.map(i=>navBtn(i,cur)).join('')}</div>`:'';}).join('');
+  $('#side-f').innerHTML=NAV_BOTTOM.map(i=>navBtn(i,cur)).join('');
+  $$('[data-nav]').forEach(b=>b.onclick=()=>{ stopExam(); go({name:b.dataset.nav}); });
+}
+
+/* тема: авто (по системе) / светлая / тёмная */
+const themeMode=()=>{ try{ return localStorage.getItem('theme')||'auto'; }catch(e){ return 'auto'; } };
+function setTheme(m){
+  try{ if(m==='auto') localStorage.removeItem('theme'); else localStorage.setItem('theme',m); }catch(e){}
+  if(m==='auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme=m;
+}
+const themeSeg=()=>`<div class="seg" role="group" aria-label="Тема оформления">${
+  [['auto','Авто','monitor'],['light','Светлая','sun'],['dark','Тёмная','moon']].map(([k,t,i])=>
+    `<button data-theme-set="${k}" aria-pressed="${themeMode()===k}">${ico(i)}${t}</button>`).join('')}</div>`;
+function bindTheme(){
+  $$('[data-theme-set]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); setTheme(b.dataset.themeSet);
+    $$('[data-theme-set]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.themeSet===themeMode()))); });
+}
+
+/* всплывающие панели шапки */
+function closePops(){
+  $$('.hw .pop').forEach(p=>p.classList.add('hidden'));
+  $$('.hw [aria-expanded]').forEach(b=>b.setAttribute('aria-expanded','false'));
+  closeSearch();
+}
+function togglePop(id){
+  const el=$('#'+id), was=!el.classList.contains('hidden');
+  closePops();
+  if(!was){ el.classList.remove('hidden'); const b=el.parentElement.querySelector('[aria-expanded]'); if(b) b.setAttribute('aria-expanded','true'); }
+}
+
+function drawUser(){
+  const u=ME.user, ini=initials(u.full_name);
+  $('#hw-user').innerHTML=`<button class="ubtn" id="btn-user" aria-haspopup="menu" aria-expanded="false" aria-label="Профиль и настройки">
+      <span class="avatar">${esc(ini)}</span>
+      <span class="who"><b>${esc(u.full_name)}</b><span>${esc(u.role||'должность не указана')}</span></span>${ico('chevron-down')}</button>
+    <div class="pop pm hidden" id="pm" role="menu">
+      <div class="pm-h"><span class="avatar lg">${esc(ini)}</span>
+        <div><b>${esc(u.full_name)}</b><span>${esc(u.email||'')}</span><span>${esc(u.role||'должность не указана')} · ${esc(u.org)}</span></div></div>
+      <div class="pm-b">
+        <button class="pm-i" role="menuitem" data-nav-pm="settings">${ico('user')}Профиль и настройки</button>
+        <button class="pm-i" role="menuitem" data-nav-pm="learning">${ico('book-open')}Моё обучение</button>
+        <button class="pm-i" role="menuitem" data-nav-pm="certs">${ico('award')}Сертификаты</button>
+        <button class="pm-i" role="menuitem" data-nav-pm="help">${ico('life-buoy')}Помощь и поддержка</button>
+        <div class="pm-s"></div>
+        <div class="pm-th"><small>Тема оформления</small>${themeSeg()}</div>
+        <div class="pm-s"></div>
+        <button class="pm-i out" role="menuitem" id="btn-out">${ico('log-out')}Выйти</button>
+      </div></div>`;
+  $('#btn-user').onclick=e=>{ e.stopPropagation(); togglePop('pm'); };
+  $$('[data-nav-pm]').forEach(b=>b.onclick=()=>{ closePops(); stopExam(); go({name:b.dataset.navPm}); });
+  $('#btn-out').onclick=async()=>{ await api('/api/logout',{}); location.reload(); };
+  $('#pm').onclick=e=>e.stopPropagation();
+  bindTheme();
+}
+
+function drawBell(open){
+  const list=((D&&D.notifications)||[]).slice(0,7), un=D?D.unread:0;
+  $('#hw-bell').innerHTML=`<button class="ibtn" id="btn-bell" aria-haspopup="true" aria-expanded="${open?'true':'false'}"
+      aria-label="Уведомления${un?`: новых ${un}`:''}" title="Уведомления">${ico('bell')}${un?`<i>${un>99?'99+':un}</i>`:''}</button>
+    <div class="pop${open?'':' hidden'}" id="pn" role="dialog" aria-label="Центр уведомлений">
+      <div class="pop-h"><b>Уведомления${un?` · ${un}`:''}</b>
+        ${un?'<button class="linkbtn" id="btn-nread" style="font-size:13px">Отметить все прочитанными</button>':''}</div>
+      <div class="pop-l">${list.length?list.map(n=>`<button class="pn${n.read_at?'':' unread'}" data-n="${n.id}">
+        <span class="nicon">${ico(NOTIF_ICON[n.kind]||'bell')}</span>
+        <span style="min-width:0"><b>${esc(n.title)}</b>${n.body?`<small>${esc(n.body)}</small>`:''}<small>${dmy(n.created_at.slice(0,10))}</small></span></button>`).join('')
+        :'<p class="sempty">Уведомлений пока нет.</p>'}</div>
+      <div class="pop-f"><button class="linkbtn" id="btn-nall">Все уведомления</button></div></div>`;
+  $('#btn-bell').onclick=e=>{ e.stopPropagation(); togglePop('pn'); };
+  $('#pn').onclick=e=>e.stopPropagation();
+  const nr=$('#btn-nread');
+  if(nr) nr.onclick=async()=>{ await api('/api/notifications/read',{}); await refresh(true); };
+  $('#btn-nall').onclick=()=>{ closePops(); go({name:'notifs'}); };
+  $$('[data-n]').forEach(b=>b.onclick=async()=>{
+    const n=D.notifications.find(x=>x.id===+b.dataset.n); closePops();
+    if(n&&!n.read_at){ try{ await api('/api/notifications/read',{id:n.id}); await refresh(); }catch(e){} }
+    go(n&&n.ref&&courseById(n.ref)?{name:'course',course:n.ref}:{name:'notifs'}); });
+}
+
+/* глобальный поиск: подсказки в выпадающем списке, Enter — страница со всеми результатами */
+let SH=[], SEL=-1;
+const HIT_ICON={'Курс':'book-open','Тема':'file-text','Норма':'scale'};
+function closeSearch(){
+  const d=$('#sdrop'); if(d) d.classList.add('hidden');
+  const i=$('#search'); if(i) i.setAttribute('aria-expanded','false');
+  SEL=-1;
+}
+function drawSearchDrop(){
+  const term=$('#search').value.trim(), dd=$('#sdrop');
+  if(term.length<2){ closeSearch(); return; }
+  const all=searchHits(term);
+  const pick=(type,n)=>all.filter(h=>h.type===type).slice(0,n);
+  SH=[...pick('Курс',3),...pick('Тема',4),...pick('Норма',4)];
+  let html='', last='';
+  SH.forEach((h,i)=>{
+    if(h.type!==last){ html+=`<div class="sg">${{'Курс':'Курсы','Тема':'Темы','Норма':'Нормы НПА'}[h.type]}</div>`; last=h.type; }
+    html+=`<button class="sit" role="option" data-hit="${i}">${ico(HIT_ICON[h.type])}<span style="min-width:0"><b>${esc(h.title)}</b><small>${esc(h.sub)}</small></span></button>`;
+  });
+  html=SH.length?html+`<button class="sall" id="sall"><span>Показать все результаты (${all.length})</span><span>Enter</span></button>`
+    :`<p class="sempty">Ничего не найдено. Попробуйте «прикрепление», «дефект», «вакцинация».</p>`;
+  dd.innerHTML=html; dd.classList.remove('hidden'); $('#search').setAttribute('aria-expanded','true'); SEL=-1;
+  $$('[data-hit]').forEach(b=>b.onclick=()=>{ const h=SH[+b.dataset.hit]; closeSearch(); go(h.go); });
+  const sa=$('#sall'); if(sa) sa.onclick=fullSearch;
+}
+function fullSearch(){
+  const term=$('#search').value.trim(); if(term.length<2) return;
+  closeSearch(); stopExam(); SEARCH=term; render(); scrollTop();
+}
+function moveSel(d){
+  const items=$$('#sdrop .sit,#sdrop .sall'); if(!items.length) return;
+  SEL=(SEL+d+items.length)%items.length;
+  items.forEach((x,i)=>x.classList.toggle('on',i===SEL)); items[SEL].scrollIntoView({block:'nearest'});
+}
+
+/* меню: компактный режим (широкий экран) и ящик (узкий) */
+const drawerOpen=o=>{ $('#side').classList.toggle('open',o); $('#scrim').classList.toggle('show',o);
+  $('#btn-menu').setAttribute('aria-expanded',String(o)); };
+
+function buildShell(){ drawNav(); drawUser(); drawBell(); }
+function initShell(){
+  const si=$('#search');
+  si.addEventListener('input',()=>{ const v=si.value;
+    if(v.trim().length<2&&SEARCH){ SEARCH=''; render(); }
+    drawSearchDrop(); });
+  si.addEventListener('focus',()=>{ if(si.value.trim().length>1) drawSearchDrop(); });
+  si.addEventListener('keydown',e=>{
+    if(e.key==='ArrowDown'){ e.preventDefault(); moveSel(1); }
+    else if(e.key==='ArrowUp'){ e.preventDefault(); moveSel(-1); }
+    else if(e.key==='Enter'){ e.preventDefault();
+      const on=$('#sdrop .on'); if(on) on.click(); else fullSearch(); }
+    else if(e.key==='Escape'){ closeSearch(); si.blur(); }
+  });
+  document.addEventListener('click',e=>{ if(!e.target.closest('.hw')&&!e.target.closest('#gsearch')) closePops(); });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){ closePops(); drawerOpen(false); }
+    if(!ME.auth) return;
+    const t=e.target, typing=t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){ e.preventDefault(); si.focus(); si.select(); }
+    else if(e.key==='/'&&!typing&&!e.ctrlKey&&!e.metaKey){ e.preventDefault(); si.focus(); }
+  });
+  $('#btn-menu').onclick=()=>drawerOpen(!$('#side').classList.contains('open'));
+  $('#scrim').onclick=()=>drawerOpen(false);
+  $('#btn-compact').onclick=()=>{ const c=document.documentElement.classList.toggle('sb-compact');
+    try{ localStorage.setItem('sbc',c?'1':'0'); }catch(e){} };
+}
+
 /* ===== вход ===== */
 function renderAuth(mode='login'){
   document.body.classList.add('authmode');
@@ -108,27 +288,21 @@ async function boot(){
   if(!ME.auth){ renderAuth(); return; }
   document.body.classList.remove('authmode');
   [C,P,D,L]=await Promise.all([api("/api/content"),api("/api/progress"),api("/api/dashboard"),api("/api/my-learning")]);
-  $('#userbar').innerHTML=`
-    <button class="bell" id="btn-bell" title="Уведомления" aria-label="Уведомления">${ico('bell')}${D.unread?`<i>${D.unread}</i>`:''}</button>
-    <span class="who"><b>${esc(ME.user.full_name)}</b><span>${esc(ME.user.role||'должность не указана')} · ${esc(ME.user.org)}</span></span>
-    <button class="linkbtn" id="btn-out">Выйти</button>`;
-  $('#btn-out').onclick=async()=>{await api('/api/logout',{});location.reload();};
-  $('#btn-bell').onclick=()=>go({name:'notifs'});
-  if(!ME.user.is_org_admin) $$('[data-view="chief"]').forEach(t=>t.style.display='none');
-  if(!ME.user.is_region_admin) $$('[data-view="region"]').forEach(t=>t.style.display='none');
+  buildShell();
   VIEW={name:'dash'}; history.replaceState({v:VIEW},''); render();
 }
-async function refresh(){ [P,D,L]=await Promise.all([api("/api/progress"),api("/api/dashboard"),api("/api/my-learning")]);
-  const b=$('#btn-bell'); if(b) b.innerHTML=`${ico('bell')}${D.unread?`<i>${D.unread}</i>`:''}`; }
+async function refresh(keep){ [P,D,L]=await Promise.all([api("/api/progress"),api("/api/dashboard"),api("/api/my-learning")]);
+  if(ME.auth&&ME.user){ const pn=$('#pn'); drawBell(!!keep&&!!pn&&!pn.classList.contains('hidden')); drawNav(); } }
 
 function render(){
   const v=VIEW;
-  $$('.tab').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.view===v.name)));
+  drawNav(); closePops(); if($('#side')) drawerOpen(false);
   const el=$('#app');
   if(SEARCH.trim().length>1){ el.innerHTML=viewSearch(SEARCH.trim()); bind(); return; }
   const R={dash:viewDash,catalog:viewCatalog,learning:viewLearning,drill:viewDrill,favorites:viewFavorites,
            chief:viewChief,about:viewAbout,notifs:viewNotifs,admin:viewAdmin,billing:viewBilling,
-           region:viewRegion};
+           region:()=>{AN_TAB='region';return viewAnalytics();},certs:viewCerts,employees:viewEmployees,
+           analytics:viewAnalytics,assign:viewAssign,settings:viewSettings,help:viewHelp};
   if(v.name==='direction') el.innerHTML=viewDirection(v.dir);
   else if(v.name==='course') el.innerHTML=viewCourse(v.course);
   else if(v.name==='lesson') el.innerHTML=viewLesson(v.lesson);
@@ -172,9 +346,9 @@ function viewDash(){
           c.attempts.length?` · последний результат ${c.attempts[c.attempts.length-1].pct}%`:''}</p>
       </div>
       <button class="btn sm" data-course="${c.code}">Открыть</button></div>`;
-  const n=D.counts;
+  const n=D.counts, nf=(D.notifications||[]).slice(0,4);
   return `<div class="hd"><div class="grow">
-      <div class="eyebrow">Личный кабинет</div>
+      <div class="eyebrow">Главная</div>
       <h2 style="margin-top:6px">${esc(D.user.full_name)}</h2>
       <p class="lead">${esc(D.user.role||'Должность не указана')}${D.user.department?` · ${esc(D.user.department)}`:''} · ${esc(D.user.org)}</p>
     </div></div>
@@ -185,22 +359,31 @@ function viewDash(){
       <div class="stat"><div class="v" style="color:var(--good)">${n.completed}</div><div class="l">Пройдено</div></div>
       <div class="stat"><div class="v" style="color:var(--${n.overdue?'crit':'ink'})">${n.left}</div><div class="l">Осталось${n.overdue?` · просрочено ${n.overdue}`:''}</div></div>
     </div>
-    ${D.todo.length?`<div class="block"><h3 class="bh">Вам необходимо пройти</h3>
-      <div class="stack">${D.todo.map(c=>card(c,true)).join('')}</div></div>`:
-      `<div class="panel panel-pad"><p class="note">Обязательное обучение выполнено полностью.</p></div>`}
-    ${D.recommended.length?`<div class="block"><h3 class="bh">Рекомендуем вам</h3>
-      <div class="stack">${D.recommended.map(c=>card(c,false)).join('')}</div></div>`:''}
-    ${D.passed.length?`<div class="block"><h3 class="bh">Вы уже прошли</h3>
-      <div class="stack">${D.passed.map(c=>`<div class="panel tcard">
-        <div style="flex:1;min-width:0"><div class="row" style="gap:7px"><b>${esc(c.title)}</b>${stateChip('completed')}</div>
-        <p class="note" style="margin-top:4px">${c.attempts.length?dmy(c.attempts[c.attempts.length-1].at.slice(0,10)):''} · ${c.last_pct}%${
-          c.certificate?` · сертификат ${esc(c.certificate.code)} до ${dmy(c.certificate.valid_until)}`:''}</p></div>
-        ${c.certificate?`<button class="btn sm" data-cert="${c.code}">Сертификат</button>`:''}
-        <button class="btn sm" data-course="${c.code}">Открыть</button></div>`).join('')}</div></div>`:''}`;
+    <div class="dash-grid">
+      <div class="stack">
+        ${D.todo.length?`<div><h3 class="bh">Вам необходимо пройти</h3>
+          <div class="stack">${D.todo.map(c=>card(c,true)).join('')}</div></div>`:
+          `<div class="panel panel-pad"><p class="note">Обязательное обучение выполнено полностью.</p></div>`}
+        ${D.recommended.length?`<div><h3 class="bh">Рекомендуем вам</h3>
+          <div class="stack">${D.recommended.map(c=>card(c,false)).join('')}</div></div>`:''}
+      </div>
+      <div class="stack">
+        ${nf.length?`<div><h3 class="bh">Последние уведомления</h3><div class="panel">${nf.map(x=>`
+          <button class="pn${x.read_at?'':' unread'}" style="width:100%" data-go="notifs"><span class="nicon">${ico(NOTIF_ICON[x.kind]||'bell')}</span>
+            <span style="min-width:0"><b>${esc(x.title)}</b><small>${dmy(x.created_at.slice(0,10))}</small></span></button>`).join('')}</div></div>`:''}
+        ${D.passed.length?`<div><h3 class="bh">Вы уже прошли</h3>
+          <div class="stack">${D.passed.map(c=>`<div class="panel tcard">
+            <div style="flex:1;min-width:0"><div class="row" style="gap:7px"><b>${esc(c.title)}</b>${stateChip('completed')}</div>
+            <p class="note" style="margin-top:4px">${c.attempts.length?dmy(c.attempts[c.attempts.length-1].at.slice(0,10)):''} · ${c.last_pct}%${
+              c.certificate?` · сертификат ${esc(c.certificate.code)} до ${dmy(c.certificate.valid_until)}`:''}</p></div>
+            ${c.certificate?`<button class="btn sm" data-cert="${c.code}">Сертификат</button>`:''}
+            <button class="btn sm" data-course="${c.code}">Открыть</button></div>`).join('')}</div></div>`:''}
+      </div>
+    </div>`;
 }
 
 function viewNotifs(){
-  const icon={assigned:'pin',due_soon:'hourglass',overdue:'triangle-alert',result:'chart-no-axes-column',certificate:'award',cert_expiring:'clock',repeat:'repeat'};
+  const icon=NOTIF_ICON;
   return `<div class="hd"><div class="grow">
       <div class="eyebrow">Уведомления</div><h2 style="margin-top:6px">Что требует внимания</h2>
       <p class="lead">Система сама сообщает о назначении курса, приближении срока, просрочке, результате теста и истечении сертификата.</p>
@@ -245,11 +428,11 @@ function viewFavorites(){
       <p class="lead">Курсы и темы, которые вы отметили звёздочкой. Удалить можно в любой момент — здесь или на самой странице.</p>
     </div></div>
     ${!cs.length&&!ls.length?'<div class="panel panel-pad"><p class="note">Пока пусто. Нажмите ★ рядом с курсом или темой, чтобы сохранить.</p></div>':''}
-    ${cs.length?`<div class="block"><h3 class="bh">Курсы</h3><div class="stack">${cs.map(c=>`
+    ${cs.length?`<div class="block"><h3 class="bh">Курсы</h3><div class="cgrid">${cs.map(c=>`
       <div class="panel tcard"><div style="flex:1;min-width:0"><b>${esc(c.title)}</b>
         <p class="note" style="margin-top:4px">${esc(dirById(c.direction_code).title)}</p></div>
         ${favBtn('course',c.code)}<button class="btn sm" data-course="${c.code}">Открыть</button></div>`).join('')}</div></div>`:''}
-    ${ls.length?`<div class="block"><h3 class="bh">Темы</h3><div class="stack">${ls.map(l=>`
+    ${ls.length?`<div class="block"><h3 class="bh">Темы</h3><div class="cgrid">${ls.map(l=>`
       <div class="panel tcard"><div style="flex:1;min-width:0"><b>${esc(l.title)}</b>
         <p class="note" style="margin-top:4px">${esc(courseById(l.course_code).title)}</p></div>
         ${favBtn('lesson',l.code)}<button class="btn sm" data-lesson="${l.code}">Открыть</button></div>`).join('')}</div></div>`:''}`;
@@ -282,7 +465,7 @@ function viewDirection(dcode){
   return `<div class="crumb"><button class="linkbtn" data-go="catalog">Каталог</button> → ${esc(d.title)}</div>
     <div class="hd"><div class="grow"><div class="eyebrow">Направление</div>
       <h2 style="margin-top:6px">${esc(d.title)}</h2><p class="lead">${esc(d.descr||'')}</p></div></div>
-    <div class="stack">${cl.map(c=>{
+    <div class="cgrid">${cl.map(c=>{
       if(!isPub(c)) return `<details class="panel course soon"><summary class="panel-pad row" style="gap:10px">
           <span class="stepn">${c.step}</span><h3 style="font-size:16.5px;flex:1">${esc(c.title)}</h3>${soonChip}
           <span class="note">${courseModules(c).length} тем · показать состав</span></summary>
@@ -329,10 +512,10 @@ function viewCourse(ccode){
     ? mods.map((m,i)=>!isPub(m)||!ls.some(l=>l.module_code===m.code)
         ? `<ul class="modlist">${modRow(m)}</ul>`
         : `<div class="block"><h3 class="bh">${esc(m.title)}</h3>
-        <div class="stack">${ls.filter(l=>l.module_code===m.code).map(lessonRow).join('')}</div></div>`).join('')
+        <div class="cgrid">${ls.filter(l=>l.module_code===m.code).map(lessonRow).join('')}</div></div>`).join('')
       + (ls.some(l=>!l.module_code)?`<div class="block"><h3 class="bh">Дополнительные темы</h3>
-        <div class="stack">${ls.filter(l=>!l.module_code).map(lessonRow).join('')}</div></div>`:'')
-    : `<div class="stack">${ls.map(lessonRow).join('')}</div>`;
+        <div class="cgrid">${ls.filter(l=>!l.module_code).map(lessonRow).join('')}</div></div>`:'')
+    : `<div class="cgrid">${ls.map(lessonRow).join('')}</div>`;
   return `<div class="crumb"><button class="linkbtn" data-go="catalog">Каталог</button> →
       <button class="linkbtn" data-dir="${d.code}">${esc(d.title)}</button> → ${esc(c.title)}</div>
     <div class="hd"><div class="grow">
@@ -388,6 +571,7 @@ function viewLesson(code){
     <div class="hd"><div class="grow"><div class="row" style="gap:8px"><div class="eyebrow">Тема</div>${levelChip(l.level)}</div>
       <h2 style="margin-top:6px">${esc(l.title)}</h2><p class="lead">${esc(l.intro||'')}</p></div>
       ${favBtn('lesson',l.code)}<button class="btn" data-course="${c.code}">${ico('arrow-left')}К курсу</button></div>
+    <div class="lesson-cols"><div class="lesson-aside">
     ${vhtml}
     ${files.length?`<div class="panel panel-pad"><div class="eyebrow">Материалы темы</div>
       <ul class="calist" style="margin-top:12px">${files.map(m=>`<li>
@@ -397,6 +581,7 @@ function viewLesson(code){
           ?`<button class="btn sm" data-slides="${esc(m.url.slice(5))}" data-mid="${m.id}" data-stitle="${esc(m.title)}">Смотреть</button>`
           :m.url?`<a class="btn sm" href="${esc(m.url)}" target="_blank" rel="noopener">Открыть</a>`:'<span class="note">готовится</span>'}
       </li>`).join('')}</ul></div>`:''}
+    </div><div class="norms">
     ${(l.cards||[]).map(card=>{const a=C.acts[card.act_code]||{};
       return `<div class="norm"><div class="norm-h"><span class="pt">п. ${card.point}</span><span class="src">${esc(a.title||'')}</span></div>
         <div class="norm-b"><div class="quote">${esc(card.norm)}</div>
@@ -404,6 +589,7 @@ function viewLesson(code){
           <div class="srcline"><span>№ ${esc(a.num||'')} от ${esc(a.act_date||'')}${a.reg?` · рег. № ${esc(a.reg)}`:''}</span>
             ${a.url?`<a href="${esc(a.url)}" target="_blank" rel="noopener">Открыть акт в «Әділет» ${ico('external-link')}</a>`:''}</div>
         </div></div>`;}).join('')}
+    </div></div>
     <div class="panel panel-pad row" style="justify-content:space-between">
       <span class="note">Отметьте тему изученной, когда разберётесь с нормами</span>
       <button class="btn primary" id="btn-read" data-lesson="${l.code}" ${readL(l.code)?'disabled':''}>
@@ -469,11 +655,11 @@ function drawQ(){
       <div id="complain-msg" class="note" style="margin-top:8px"></div></div>`:'';
   const last=EX.i===EX.qs.length-1;
   $('#app').innerHTML=`
-    <div class="exam-top"><span class="eyebrow">${EX.mode==='exam'?'Экзамен · '+esc(courseById(EX.course).title):'Тренировка'}</span>
+    <div class="exam-top qwrap"><span class="eyebrow">${EX.mode==='exam'?'Экзамен · '+esc(courseById(EX.course).title):'Тренировка'}</span>
       <span class="qnum">Вопрос ${EX.i+1} из ${EX.qs.length}</span>
       <div class="meter" style="flex:1;min-width:110px"><i style="width:${EX.i/EX.qs.length*100}%"></i></div>
       ${EX.mode==='exam'?`<span class="timer" id="timer">${fmt(EX.left)}</span>`:''}</div>
-    <div class="panel panel-pad qbody">
+    <div class="panel panel-pad qbody qwrap">
       <div class="row" style="gap:8px;margin-bottom:10px">${levelChip(it.level)}</div>
       <p class="qtext">${esc(it.body)}</p><div class="opts">${opts}</div>${explain}
       <div class="exam-foot"><button class="btn primary" id="btn-next" ${answered?'':'disabled'}>
@@ -562,41 +748,54 @@ function finishDrill(){
   EX=null; bind(); scrollTop();
 }
 
-/* ===== поиск ===== */
-function viewSearch(term){
+/* ===== поиск: общий источник для подсказок в шапке и страницы результатов ===== */
+function searchHits(term){
   const t=term.toLowerCase(), hits=[];
   C.courses.filter(isPub).forEach(c=>{ if(c.title.toLowerCase().includes(t)||(c.intro||'').toLowerCase().includes(t))
-    hits.push({type:'Курс',title:c.title,sub:dirById(c.direction_code).title,act:`data-course="${c.code}"`});});
+    hits.push({type:'Курс',title:c.title,sub:dirById(c.direction_code).title,act:`data-course="${c.code}"`,go:{name:'course',course:c.code}});});
   C.lessons.forEach(l=>{ if(l.title.toLowerCase().includes(t)||(l.intro||'').toLowerCase().includes(t))
-    hits.push({type:'Тема',title:l.title,sub:courseById(l.course_code).title,act:`data-lesson="${l.code}"`});});
+    hits.push({type:'Тема',title:l.title,sub:courseById(l.course_code).title,act:`data-lesson="${l.code}"`,go:{name:'lesson',lesson:l.code}});});
   C.lessons.forEach(l=>(l.cards||[]).forEach(card=>{
     if((card.norm||'').toLowerCase().includes(t)||(card.plain||'').toLowerCase().includes(t)){
       const a=C.acts[card.act_code]||{};
-      hits.push({type:'Норма',title:`п. ${card.point} — ${a.title||''}`,sub:card.norm.slice(0,150)+'…',act:`data-lesson="${l.code}"`});}}));
+      hits.push({type:'Норма',title:`п. ${card.point} — ${a.title||''}`,sub:card.norm.slice(0,150)+'…',act:`data-lesson="${l.code}"`,go:{name:'lesson',lesson:l.code}});}}));
+  return hits;
+}
+function viewSearch(term){
+  const hits=searchHits(term);
   return `<div class="hd"><div class="grow"><div class="eyebrow">Поиск</div>
       <h2 style="margin-top:6px">«${esc(term)}» — найдено ${hits.length}</h2>
       <p class="lead">Ищем по названиям курсов и тем, а также по текстам норм внутри уроков.</p></div></div>
-    ${hits.length?`<div class="stack">${hits.slice(0,40).map(h=>`<button class="panel hit" ${h.act}>
+    ${hits.length?`<div class="cgrid">${hits.slice(0,60).map(h=>`<button class="panel hit" ${h.act}>
         <span class="chip locked">${h.type}</span>
         <span style="flex:1;min-width:0"><b>${esc(h.title)}</b><span class="note">${esc(h.sub)}</span></span></button>`).join('')}</div>`
       :`<div class="panel panel-pad"><p class="note">Ничего не найдено. Попробуйте «прикрепление», «дефект», «вакцинация».</p></div>`}`;
 }
+/* ===== управление: кабинет руководителя, сотрудники, аналитика, назначение ===== */
+let ORG=null, AN_TAB='org', EMP_FOCUS=null, ASG_SEL=new Set();
+async function getOrg(force){ if(force||!ORG) ORG=await api('/api/org/dashboard'); return ORG; }
+const avgDelta=r=>{ const d=r.people.map(p=>p.avg_delta).filter(x=>x!==null); return d.length?Math.round(d.reduce((a,b)=>a+b,0)/d.length):null; };
+const deltaHtml=v=>v===null||v===undefined?'—':`<span class="delta ${v>=0?'up':'down'}">${v>=0?'+':''}${v}</span>`;
+const barRow=(name,pct,right)=>`<div class="bar"><div class="n" title="${esc(name)}">${esc(name)}</div>
+  <div class="meter${pct>=80?' good':''}"><i style="width:${pct}%"></i></div><div class="v">${right}</div></div>`;
+const orgErr=(el,e)=>{ el.innerHTML=`<div class="panel panel-pad"><p class="note">${esc(e.message)}</p></div>`; };
+const bindGo=()=>$$('[data-go]').forEach(b=>b.onclick=()=>go({name:b.dataset.go}));
+const wireCsv=url=>{ const b=$('#btn-csv'); if(b) b.onclick=()=>location.href=url; };
+const hdr=(eyebrow,title,lead,right='')=>`<div class="hd"><div class="grow"><div class="eyebrow">${eyebrow}</div>
+  <h2 style="margin-top:6px">${title}</h2><p class="lead">${lead}</p></div>${right}</div>`;
 
-/* ===== кабинет руководителя (разделы 12, 10, 11 ТЗ) ===== */
 function viewChief(){
-  return `<div class="hd"><div class="grow"><div class="eyebrow">Кабинет организации</div>
-      <h2 style="margin-top:6px">Обучение сотрудников</h2>
-      <p class="lead">Состояние обязательного обучения, просрочки, подразделения и подписка. Главный показатель качества — прирост между первой и повторной попыткой.</p>
-    </div><div class="row"><button class="btn sm" id="btn-csv">Выгрузить CSV</button>
-      <button class="btn sm" data-go="admin">Настройки обучения</button></div></div>
-    <div id="chief-body"><p class="note">Загружаю…</p></div>`;
+  return hdr('Кабинет руководителя','Обучение сотрудников',
+    'Состояние обязательного обучения, просрочки и подписка организации. Главный показатель качества — прирост между первой и повторной попытками после корректирующих действий.',
+    `<div class="row"><button class="btn sm" id="btn-csv">${ico('file-text')}Выгрузить CSV</button>
+      <button class="btn sm primary" data-go="assign">${ico('user-plus')}Назначить обучение</button></div>`)
+    +'<div id="chief-body"><p class="note">Загружаю…</p></div>';
 }
 async function loadChief(){
   const el=$('#chief-body'); if(!el) return;
-  let r; try{ r=await api('/api/org/dashboard'); }catch(e){ el.innerHTML=`<p class="note">${esc(e.message)}</p>`; return; }
-  const t=r.totals, s=r.subscription;
-  const deltas=r.people.map(p=>p.avg_delta).filter(x=>x!==null);
-  const avgD=deltas.length?Math.round(deltas.reduce((a,b)=>a+b,0)/deltas.length):null;
+  let r; try{ r=await getOrg(true); }catch(e){ orgErr(el,e); return; }
+  const t=r.totals, s=r.subscription, avgD=avgDelta(r);
+  const attn=r.people.filter(p=>p.overdue>0).sort((a,b)=>b.overdue-a.overdue).slice(0,8);
   el.innerHTML=`
     <div class="grid-2">
       <div class="stat"><div class="v">${t.pct}%</div><div class="l">Обучение сотрудников</div>
@@ -608,63 +807,219 @@ async function loadChief(){
       <div class="stat"><div class="v" style="color:var(--${avgD===null||avgD>=0?'good':'crit'})">${avgD===null?'—':(avgD>=0?'+':'')+avgD}</div>
         <div class="l">Средний прирост после корректировки, п.п.</div></div>
     </div>
-    <div class="panel panel-pad sub"><div class="row" style="justify-content:space-between;gap:14px;flex-wrap:wrap">
-      <div><div class="eyebrow">Подписка</div>
-        <p style="margin-top:6px;font-size:15px"><b>${esc(s.title)}</b>${s.trial?' · пробный период':''} ·
-          ${s.limit===null?'без ограничения по числу сотрудников':`занято ${s.used} из ${s.limit} мест`}
-          ${s.valid_until?` · действует до ${dmy(s.valid_until)}`:''}
-          ${s.active?'':' · <span class="chip crit">не активна</span>'}</p></div>
-      <button class="btn sm" data-go="billing">Управление подпиской</button></div></div>
-    ${r.by_department.length>1?`<div class="panel panel-pad"><div class="eyebrow">По подразделениям</div>
-      <div class="grid-2" style="margin-top:12px">${r.by_department.map(d=>`
-        <div class="stat"><div class="v">${d.pct}%</div><div class="l">${esc(d.name)} · ${d.done} из ${d.total}</div></div>`).join('')}</div></div>`:''}
-    <div class="tblwrap" style="margin-top:18px"><table>
+    <div class="dash-grid" style="margin-top:24px">
+      <div class="stack">
+        <div class="panel panel-pad"><div class="eyebrow">Требуют внимания</div>
+          ${attn.length?`<div class="tblwrap" style="margin-top:12px"><table><thead><tr><th>Сотрудник</th><th>Должность</th><th>Просрочено</th><th>Ближайший срок</th><th></th></tr></thead>
+            <tbody>${attn.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td class="note">${esc(p.role||'—')}</td>
+              <td class="num"><span class="chip crit">${p.overdue}</span></td><td class="num">${p.nearest_due?dmy(p.nearest_due):'—'}</td>
+              <td><button class="btn sm" data-emp-go="${p.id}">Курсы</button></td></tr>`).join('')}</tbody></table></div>`
+            :'<p class="note" style="margin-top:8px">Просроченных обязательных курсов нет.</p>'}</div>
+        ${r.by_department.length>1?`<div class="panel panel-pad"><div class="eyebrow">По подразделениям</div>
+          <div class="bars" style="margin-top:14px">${r.by_department.map(d=>barRow(d.name,d.pct,`${d.pct}% · ${d.done} из ${d.total}`)).join('')}</div></div>`:''}
+      </div>
+      <div class="stack">
+        <div class="panel panel-pad sub" style="margin-top:0"><div class="eyebrow">Подписка</div>
+          <p style="margin-top:8px;font-size:15px"><b>${esc(s.title)}</b>${s.trial?' · пробный период':''}</p>
+          <p class="note" style="margin-top:4px">${s.limit===null?'Без ограничения по числу сотрудников':`Занято ${s.used} из ${s.limit} мест`}${
+            s.valid_until?` · действует до ${dmy(s.valid_until)}`:''}${s.active?'':' · <span class="chip crit">не активна</span>'}</p>
+          <div class="row" style="margin-top:12px"><button class="btn sm" data-go="billing">Управление подпиской</button></div></div>
+        <div class="panel panel-pad"><div class="eyebrow">Быстрые действия</div>
+          <div class="stack" style="margin-top:12px;gap:8px">
+            <button class="quick" data-go="employees"><b>Сотрудники</b><span class="note">Список, статусы и курсы каждого</span></button>
+            <button class="quick" data-go="assign"><b>Назначение обучения</b><span class="note">Назначить курс одному или нескольким сотрудникам</span></button>
+            <button class="quick" data-go="analytics"><b>Аналитика</b><span class="note">Подразделения, курсы и прирост результатов</span></button>
+            <button class="quick" data-go="admin"><b>Управление контентом</b><span class="note">Матрица «должность → курсы», параметры тестов</span></button>
+          </div></div>
+      </div>
+    </div>`;
+  wireCsv('/api/org/report.csv');
+  $$('[data-emp-go]').forEach(b=>b.onclick=()=>{ EMP_FOCUS=+b.dataset.empGo; go({name:'employees'}); });
+  bindGo();
+}
+
+const empDep=p=>p.department||'Без подразделения';
+function viewEmployees(){
+  return hdr('Сотрудники','Обучение по сотрудникам',
+    'Список сотрудников организации: прогресс по обязательным курсам, просрочки, ближайшие сроки и прирост. По кнопке «Курсы» открывается отчёт по сотруднику.',
+    `<div class="row"><button class="btn sm" id="btn-csv">${ico('file-text')}Выгрузить CSV</button>
+      <button class="btn sm primary" data-go="assign">${ico('user-plus')}Назначить обучение</button></div>`)
+    +'<div id="emp-body"><p class="note">Загружаю…</p></div>';
+}
+async function loadEmployees(){
+  const el=$('#emp-body'); if(!el) return;
+  let r; try{ r=await getOrg(true); }catch(e){ orgErr(el,e); return; }
+  const deps=[...new Set(r.people.map(empDep))].sort();
+  el.innerHTML=`<div class="toolbar">
+      <input class="mini grow" id="emp-q" type="search" placeholder="Поиск по ФИО, e-mail, должности" aria-label="Поиск сотрудника">
+      <select class="mini" id="emp-dep" aria-label="Подразделение"><option value="">Все подразделения</option>${deps.map(d=>`<option>${esc(d)}</option>`).join('')}</select>
+      <select class="mini" id="emp-st" aria-label="Статус"><option value="">Все статусы</option><option value="over">С просрочкой</option>
+        <option value="none">Не начали обучение</option><option value="done">Обязательное пройдено</option></select>
+      <span class="note" id="emp-cnt"></span></div>
+    <div id="emp-table"></div><div id="emp-detail"></div>`;
+  const draw=()=>{
+    const q=$('#emp-q').value.trim().toLowerCase(), dep=$('#emp-dep').value, st=$('#emp-st').value;
+    const rows=r.people.filter(p=>(!q||`${p.name} ${p.email} ${p.role||''}`.toLowerCase().includes(q))
+      &&(!dep||empDep(p)===dep)
+      &&(!st||(st==='over'?p.overdue>0:st==='none'?(p.completed===0&&p.pct===0):(p.mandatory>0&&p.completed===p.mandatory))));
+    $('#emp-cnt').textContent=`Показано ${rows.length} из ${r.people.length}`;
+    $('#emp-table').innerHTML=rows.length?`<div class="tblwrap"><table>
       <thead><tr><th>Сотрудник</th><th>Должность</th><th>Подразделение</th><th>Прогресс</th>
         <th>Просрочено</th><th>Ближайший срок</th><th>Прирост</th><th>Серт.</th><th></th></tr></thead>
-      <tbody>${r.people.map(p=>`<tr>
+      <tbody>${rows.map(p=>`<tr>
         <td><b>${esc(p.name)}</b><div class="note">${esc(p.email)}</div></td>
         <td class="note">${esc(p.role||'—')}</td><td class="note">${esc(p.department||'—')}</td>
         <td class="num">${p.completed} / ${p.mandatory} <span class="note">(${p.pct}%)</span></td>
         <td class="num">${p.overdue?`<span class="chip crit">${p.overdue}</span>`:'—'}</td>
         <td class="num">${p.nearest_due?dmy(p.nearest_due):'—'}</td>
-        <td class="num">${p.avg_delta===null?'—':`<span class="delta ${p.avg_delta>=0?'up':'down'}">${p.avg_delta>=0?'+':''}${p.avg_delta}</span>`}</td>
+        <td class="num">${deltaHtml(p.avg_delta)}</td>
         <td class="num">${p.certificates}</td>
-        <td><button class="btn sm" data-emp="${p.id}">Курсы</button></td></tr>`).join('')}</tbody></table></div>
-    <div id="emp-detail"></div>`;
-  window.__ORG=r;
-  $$('[data-emp]').forEach(b=>b.onclick=()=>showEmp(+b.dataset.emp));
-  const csv=$('#btn-csv'); if(csv) csv.onclick=()=>location.href='/api/org/report.csv';
+        <td><button class="btn sm" data-emp="${p.id}">Курсы</button></td></tr>`).join('')}</tbody></table></div>`
+      :'<div class="panel panel-pad"><p class="note">По этим условиям сотрудников нет.</p></div>';
+    $$('[data-emp]').forEach(b=>b.onclick=()=>showEmp(+b.dataset.emp));
+  };
+  ['input','change'].forEach(ev=>['#emp-q','#emp-dep','#emp-st'].forEach(s=>$(s).addEventListener(ev,draw)));
+  draw(); wireCsv('/api/org/report.csv');
+  if(EMP_FOCUS){ const id=EMP_FOCUS; EMP_FOCUS=null; showEmp(id); }
 }
-function showEmp(id){
-  const p=window.__ORG.people.find(x=>x.id===id);
+function showEmp(id,msg){
+  const p=ORG.people.find(x=>x.id===id); if(!p) return;
   $('#emp-detail').innerHTML=`<div class="panel panel-pad" style="margin-top:18px">
     <div class="row" style="justify-content:space-between"><div><div class="eyebrow">Отчёт по сотруднику</div>
       <h3 style="margin-top:6px;font-size:17px">${esc(p.name)}</h3>
       <p class="note">${esc(p.role||'—')}${p.department?` · ${esc(p.department)}`:''}</p></div>
       <div class="row"><select id="asg-course" class="mini">${C.courses.filter(isPub).map(c=>`<option value="${c.code}">${esc(c.title)}</option>`).join('')}</select>
       <button class="btn sm primary" id="btn-assign" data-user="${p.id}">Назначить курс</button></div></div>
+    <p class="${msg?'okmsg':'note'}" style="margin-top:8px">${msg?esc(msg):'Обязательный курс, срок 30 дней. Другой тип и срок, а также несколько сотрудников сразу — в разделе «Назначение обучения».'}</p>
     <div class="tblwrap" style="margin-top:14px"><table>
       <thead><tr><th>Курс</th><th>Тип</th><th>Статус</th><th>Срок</th><th>Результат</th><th>Прирост</th><th>Сертификат</th></tr></thead>
       <tbody>${p.courses.map(c=>`<tr><td>${esc(c.title)}</td><td class="note">${c.kind||'—'}</td>
         <td>${stateChip(c.status)}</td><td class="num">${c.due?dmy(c.due):'—'}</td>
         <td class="num">${c.last_pct!==null?c.last_pct+'%':'—'}</td>
-        <td class="num">${c.delta!==null?`<span class="delta ${c.delta>=0?'up':'down'}">${c.delta>=0?'+':''}${c.delta}</span>`:'—'}</td>
+        <td class="num">${deltaHtml(c.delta)}</td>
         <td class="note">${c.certificate?esc(c.certificate.code):'—'}</td></tr>`).join('')}</tbody></table></div></div>`;
   $('#btn-assign').onclick=async()=>{
-    const r=await api('/api/org/assign',{user_id:id,course:$('#asg-course').value,kind:'mandatory',due_days:30});
-    alert(`Курс назначен, срок до ${dmy(r.due)}`); loadChief();
+    try{ const a=await api('/api/org/assign',{user_id:id,course:$('#asg-course').value,kind:'mandatory',due_days:30});
+      await getOrg(true); showEmp(id,`Курс назначен, срок до ${dmy(a.due)}`); }
+    catch(e){ alert(e.message); }
   };
   document.getElementById('emp-detail').scrollIntoView({behavior:'smooth'});
 }
 
-/* ===== сводка управления здравоохранения по области ===== */
-function viewRegion(){
-  return `<div class="hd"><div class="grow"><div class="eyebrow">Управление здравоохранения</div>
-      <h2 style="margin-top:6px">Обучение по области</h2>
-      <p class="lead">Свод по всем организациям области: кто обучает персонал, где обучение стоит и по каким курсам провал общий, а не случайный. Персональные данные сотрудников остаются в клинике — управлению видны организации, не фамилии.</p>
-    </div><button class="btn sm" id="btn-region-csv">Выгрузить CSV</button></div>
-    <div id="region-body"><p class="note">Загружаю…</p></div>`;
+function viewAnalytics(){
+  if(!isOrg()) AN_TAB='region'; else if(!isReg()) AN_TAB='org';
+  const region=AN_TAB==='region';
+  return hdr('Аналитика',region?'Обучение по области':'Аналитика обучения организации',
+    region?'Свод по всем организациям области: где обучение идёт, где стоит и по каким курсам провал общий.'
+          :'Где обучение идёт хорошо, а где отстаёт: подразделения, курсы и прирост результатов после корректирующих действий.',
+    `<div class="row">${isOrg()&&isReg()?`<div class="seg" role="group" aria-label="Уровень аналитики">
+        <button data-an="org" aria-pressed="${!region}">Организация</button><button data-an="region" aria-pressed="${region}">Область</button></div>`:''}
+      ${region?`<button class="btn sm" id="btn-region-csv">${ico('file-text')}Выгрузить CSV</button>`:''}</div>`)
+    +`<div id="${region?'region-body':'an-body'}"><p class="note">Загружаю…</p></div>`;
 }
+async function loadAnalytics(){
+  $$('[data-an]').forEach(b=>b.onclick=()=>{ AN_TAB=b.dataset.an; render(); });
+  if(AN_TAB==='region'){ loadRegion(); return; }
+  const el=$('#an-body'); if(!el) return;
+  let r; try{ r=await getOrg(true); }catch(e){ orgErr(el,e); return; }
+  const t=r.totals, avgD=avgDelta(r), cm={};
+  r.people.forEach(p=>p.courses.forEach(c=>{
+    const x=cm[c.code]||(cm[c.code]={title:c.title,assigned:0,done:0,over:0});
+    x.assigned++; if(c.status==='completed') x.done++; if(c.status==='overdue'||c.status==='repeat_required') x.over++; }));
+  const byC=Object.values(cm).map(x=>({...x,pct:Math.round(x.done/x.assigned*100)})).sort((a,b)=>a.pct-b.pct||b.assigned-a.assigned);
+  const gain=r.people.filter(p=>p.avg_delta!==null).sort((a,b)=>b.avg_delta-a.avg_delta);
+  el.innerHTML=`
+    <div class="grid-2">
+      <div class="stat"><div class="v">${t.pct}%</div><div class="l">Обязательное обучение пройдено</div>
+        <div class="meter" style="margin-top:8px"><i style="width:${t.pct}%"></i></div></div>
+      <div class="stat"><div class="v">${t.employees}</div><div class="l">Сотрудников · приступили ${t.started}</div></div>
+      <div class="stat"><div class="v" style="color:var(--${t.overdue?'crit':'ink'})">${t.overdue}</div><div class="l">Просрочено</div></div>
+      <div class="stat"><div class="v">${t.not_started}</div><div class="l">Не начали обучение</div></div>
+      <div class="stat"><div class="v" style="color:var(--${avgD===null||avgD>=0?'good':'crit'})">${avgD===null?'—':(avgD>=0?'+':'')+avgD}</div>
+        <div class="l">Средний прирост после корректировки, п.п.</div></div>
+    </div>
+    <div class="dash-grid" style="margin-top:24px">
+      <div class="stack">
+        <div class="panel panel-pad"><div class="eyebrow">Курсы с наибольшим отставанием</div>
+          ${byC.length?`<div class="tblwrap" style="margin-top:12px"><table><thead><tr><th>Курс</th><th>Назначено</th><th>Пройдено</th><th>Просрочено</th><th>Процент</th></tr></thead>
+            <tbody>${byC.slice(0,12).map(c=>`<tr><td>${esc(c.title)}</td><td class="num">${c.assigned}</td><td class="num">${c.done}</td>
+              <td class="num">${c.over?`<span class="chip crit">${c.over}</span>`:'—'}</td>
+              <td class="num"><span class="chip ${c.pct>=80?'done':(c.pct>=50?'open':'crit')}">${c.pct}%</span></td></tr>`).join('')}</tbody></table></div>`
+            :'<p class="note" style="margin-top:8px">Назначенных курсов пока нет.</p>'}</div>
+        <div class="panel panel-pad"><div class="eyebrow">Прирост между попытками по сотрудникам</div>
+          ${gain.length?`<div class="tblwrap" style="margin-top:12px"><table><thead><tr><th>Сотрудник</th><th>Должность</th><th>Прирост, п.п.</th></tr></thead>
+            <tbody>${gain.slice(0,10).map(p=>`<tr><td><b>${esc(p.name)}</b></td><td class="note">${esc(p.role||'—')}</td><td class="num">${deltaHtml(p.avg_delta)}</td></tr>`).join('')}</tbody></table></div>`
+            :'<p class="note" style="margin-top:8px">Прирост появится после повторных попыток: нужна минимум одна пересдача.</p>'}</div>
+      </div>
+      <div class="stack">
+        <div class="panel panel-pad"><div class="eyebrow">По подразделениям</div>
+          <div class="bars" style="margin-top:14px">${r.by_department.length?r.by_department.map(d=>barRow(d.name,d.pct,`${d.pct}% · ${d.done} из ${d.total}`)).join(''):'<p class="note">Нет данных.</p>'}</div></div>
+        <div class="panel panel-pad"><div class="eyebrow">Состав по должностям</div>
+          <div class="stack" style="margin-top:12px;gap:8px">${r.by_role.map(x=>`<div class="row" style="justify-content:space-between"><span>${esc(x.role)}</span><b>${x.count}</b></div>`).join('')}</div></div>
+      </div>
+    </div>`;
+}
+
+function viewAssign(){
+  return hdr('Назначение обучения','Назначить курс сотрудникам',
+    'Выберите сотрудников, курс, тип назначения и срок. Автоматические назначения по должности настраиваются в разделе «Управление контентом».')
+    +'<div id="asg-body"><p class="note">Загружаю…</p></div>';
+}
+async function loadAssign(){
+  const el=$('#asg-body'); if(!el) return;
+  let r; try{ r=await getOrg(true); }catch(e){ orgErr(el,e); return; }
+  const deps=[...new Set(r.people.map(empDep))].sort();
+  const dirs=C.directions.filter(d=>pubCourses(d.code).length);
+  el.innerHTML=`<div class="dash-grid">
+    <div class="panel panel-pad"><div class="eyebrow">Сотрудники</div>
+      <div class="toolbar" style="margin-top:12px">
+        <input class="mini grow" id="pk-q" type="search" placeholder="Поиск по ФИО или должности" aria-label="Поиск сотрудника">
+        <select class="mini" id="pk-dep" aria-label="Подразделение"><option value="">Все подразделения</option>${deps.map(d=>`<option>${esc(d)}</option>`).join('')}</select>
+        <label class="row" style="gap:6px"><input type="checkbox" id="pk-all"> выбрать показанных</label></div>
+      <div class="picklist" id="pick"></div>
+      <p class="note" id="pk-cnt" style="margin-top:8px"></p></div>
+    <div class="panel panel-pad"><div class="eyebrow">Параметры назначения</div>
+      <div class="fgrid" style="margin-top:12px;grid-template-columns:1fr">
+        <label>Курс<select id="asg-c">${dirs.map(d=>`<optgroup label="${esc(d.title)}">${pubCourses(d.code).map(c=>`<option value="${c.code}">${esc(c.title)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+        <label>Тип назначения<select id="asg-k"><option value="mandatory">Обязательный</option><option value="recommended">Рекомендуемый</option><option value="optional">Дополнительный</option></select></label>
+        <label>Срок, дней<input id="asg-d" type="number" min="1" max="365" value="30"></label></div>
+      <div class="row" style="margin-top:16px"><button class="btn primary" id="btn-do-assign">${ico('user-plus')}Назначить</button><span class="note" id="asg-sum"></span></div>
+      <div id="asg-res" class="stack" style="margin-top:12px;gap:6px"></div></div></div>`;
+  const draw=()=>{
+    const q=$('#pk-q').value.trim().toLowerCase(), dep=$('#pk-dep').value;
+    const rows=r.people.filter(p=>(!q||`${p.name} ${p.role||''}`.toLowerCase().includes(q))&&(!dep||empDep(p)===dep));
+    $('#pick').innerHTML=rows.length?rows.map(p=>`<label class="pick"><input type="checkbox" data-u="${p.id}" ${ASG_SEL.has(p.id)?'checked':''}>
+      <span><b>${esc(p.name)}</b><small>${esc(p.role||'должность не указана')} · ${esc(empDep(p))}</small></span></label>`).join('')
+      :'<p class="sempty">Никого не найдено.</p>';
+    $$('[data-u]').forEach(c=>c.onchange=()=>{ c.checked?ASG_SEL.add(+c.dataset.u):ASG_SEL.delete(+c.dataset.u); count(rows); });
+    count(rows);
+  };
+  const count=rows=>{ $('#pk-cnt').textContent=`Выбрано сотрудников: ${ASG_SEL.size}`;
+    $('#pk-all').checked=rows.length>0&&rows.every(p=>ASG_SEL.has(p.id)); };
+  ['input','change'].forEach(ev=>['#pk-q','#pk-dep'].forEach(s=>$(s).addEventListener(ev,draw)));
+  $('#pk-all').onchange=e=>{
+    const q=$('#pk-q').value.trim().toLowerCase(), dep=$('#pk-dep').value;
+    r.people.filter(p=>(!q||`${p.name} ${p.role||''}`.toLowerCase().includes(q))&&(!dep||empDep(p)===dep))
+      .forEach(p=>e.target.checked?ASG_SEL.add(p.id):ASG_SEL.delete(p.id)); draw(); };
+  draw();
+  $('#btn-do-assign').onclick=async()=>{
+    const ids=[...ASG_SEL], res=$('#asg-res'), btn=$('#btn-do-assign');
+    if(!ids.length){ $('#asg-sum').textContent='Выберите хотя бы одного сотрудника'; return; }
+    btn.disabled=true; res.innerHTML=''; $('#asg-sum').textContent='';
+    let ok=0; const bad=[], failedIds=[];
+    for(const id of ids){
+      const p=r.people.find(x=>x.id===id);
+      try{ await api('/api/org/assign',{user_id:id,course:$('#asg-c').value,kind:$('#asg-k').value,due_days:+$('#asg-d').value||30}); ok++; }
+      catch(e){ bad.push(`${p?p.name:id}: ${e.message}`); failedIds.push(id); }
+    }
+    btn.disabled=false; ASG_SEL=new Set(failedIds);
+    $('#asg-sum').textContent=`Назначено: ${ok} из ${ids.length}`;
+    res.innerHTML=bad.map(b=>`<p class="note" style="color:var(--crit-ink)">${esc(b)}</p>`).join('');
+    await getOrg(true); draw();
+  };
+}
+
+/* ===== сводка управления здравоохранения по области ===== */
 async function loadRegion(){
   const el=$('#region-body'); if(!el) return;
   let r; try{ r=await api('/api/region/dashboard'); }catch(e){ el.innerHTML=`<p class="note">${esc(e.message)}</p>`; return; }
@@ -767,10 +1122,15 @@ async function loadBilling(){
 
 /* ===== настройки обучения (разделы 8 и 15 ТЗ) ===== */
 function viewAdmin(){
-  return `<div class="hd"><div class="grow"><div class="eyebrow">Настройки обучения</div>
-      <h2 style="margin-top:6px">Траектории, тесты и шкала оценок</h2>
+  return `<div class="hd"><div class="grow"><div class="eyebrow">Управление контентом</div>
+      <h2 style="margin-top:6px">Курсы, траектории, тесты и шкала оценок</h2>
       <p class="lead">Матрица «должность → курсы» задаёт, что назначается автоматически. Параметры тестирования и шкала оценок меняются без изменения кода.</p>
     </div><button class="btn" data-go="chief">${ico('arrow-left')}В кабинет</button></div>
+    ${(()=>{ const q=C.lessons.reduce((n,l)=>n+(l.questions||0),0);
+      return `<div class="grid-2"><div class="stat"><div class="v">${C.directions.filter(d=>d.published_count).length}</div><div class="l">Направлений с опубликованными темами</div></div>
+        <div class="stat"><div class="v">${C.courses.filter(isPub).length}</div><div class="l">Опубликованных курсов</div></div>
+        <div class="stat"><div class="v">${C.modules.filter(isPub).length}</div><div class="l">Опубликованных тем-модулей</div></div>
+        <div class="stat"><div class="v">${q}</div><div class="l">Вопросов в базе · актов ${Object.keys(C.acts).length}</div></div></div>`; })()}
     <div id="adm-body"><p class="note">Загружаю…</p></div>`;
 }
 async function loadAdmin(){
@@ -825,12 +1185,95 @@ async function loadAdmin(){
     await api('/api/admin/scale',{scale}); alert('Шкала сохранена');};
 }
 
+/* ===== сертификаты ===== */
+function viewCerts(){
+  const today=new Date().toISOString().slice(0,10), soon=new Date(Date.now()+60*864e5).toISOString().slice(0,10);
+  const rows=P.certificates.map(x=>({...x,c:courseById(x.course_code)})).filter(x=>x.c)
+    .sort((a,b)=>b.issued_at.localeCompare(a.issued_at));
+  const st=x=>x.valid_until<today?['crit','Срок истёк']:x.valid_until<=soon?['warn','Скоро истекает']:['done','Действителен'];
+  return hdr('Сертификаты','Мои сертификаты',
+    'Сертификаты по курсам, которые вы сдали. Подлинность проверяется по QR-коду или по прямой ссылке без входа в систему.')
+    +(rows.length?`<div class="certgrid">${rows.map(x=>{ const [cls,t]=st(x);
+      return `<div class="panel panel-pad" style="display:flex;flex-direction:column;gap:12px">
+        <div class="row" style="justify-content:space-between;gap:8px"><span class="nicon">${ico('award')}</span><span class="chip ${cls}">${t}</span></div>
+        <div><h3 style="font-size:16px">${esc(x.c.title)}</h3>
+          <p class="note" style="margin-top:6px">Результат ${x.pct}% · выдан ${dmy(x.issued_at.slice(0,10))} · действителен до ${dmy(x.valid_until)}</p>
+          <p class="note" style="margin-top:4px;font-family:var(--mono)">${esc(x.code)}</p></div>
+        <div class="row" style="margin-top:auto"><button class="btn sm primary" data-cert="${x.course_code}">Открыть</button>
+          <a class="btn sm" href="/verify/${esc(x.code)}" target="_blank" rel="noopener">Проверить ${ico('external-link')}</a></div></div>`;}).join('')}</div>`
+    :`<div class="panel panel-pad"><p class="note">Сертификатов пока нет. Они выдаются автоматически после успешной сдачи экзамена по курсу.</p>
+      <div class="row" style="margin-top:12px"><button class="btn sm primary" data-go="catalog">Перейти в каталог</button></div></div>`);
+}
+
+/* ===== настройки профиля и оформления ===== */
+function viewSettings(){
+  const u=ME.user;
+  return hdr('Настройки','Профиль и оформление','Личные данные, должность и внешний вид платформы.')
+    +`<div class="dash-grid"><div class="panel panel-pad"><div class="eyebrow">Профиль</div>
+      <div class="fgrid" style="margin-top:14px">
+        <label>Фамилия, имя, отчество<input id="s-name" value="${esc(u.full_name)}" autocomplete="name"></label>
+        <label>Телефон<input id="s-phone" value="${esc(u.phone||'')}" autocomplete="tel" placeholder="+7 701 000 00 00"></label>
+        <label>Подразделение<input id="s-dep" value="${esc(u.department||'')}"></label>
+        <label>Должность / специальность<select id="s-role"><option value="${esc(u.role_code||'')}">${esc(u.role||'— не указана —')}</option></select></label>
+        <label>E-mail<input value="${esc(u.email||'')}" readonly></label>
+        <label>Организация<input value="${esc(u.org||'')}" readonly></label></div>
+      <p class="note" style="margin-top:12px">При смене должности программа обучения подбирается по новой должности автоматически.</p>
+      <div class="row" style="margin-top:16px"><button class="btn primary" id="btn-profile">Сохранить</button><span class="note" id="s-msg" aria-live="polite"></span></div></div>
+      <div class="stack"><div class="panel panel-pad"><div class="eyebrow">Оформление</div>
+        <p class="note" style="margin:10px 0 12px">«Авто» повторяет тему вашей системы.</p>${themeSeg()}
+        <label class="row" style="gap:8px;margin-top:16px"><input type="checkbox" id="s-compact" ${document.documentElement.classList.contains('sb-compact')?'checked':''}>
+          Компактное боковое меню (только значки)</label></div></div></div>`;
+}
+async function loadSettings(){
+  bindTheme();
+  const cb=$('#s-compact'); if(cb) cb.onchange=()=>$('#btn-compact').click();
+  try{ const roles=await api('/api/roles'), sel=$('#s-role'), cur=ME.user.role_code||'';
+    if(sel) sel.innerHTML=`<option value="">— не указана —</option>`+roles.map(r=>`<option value="${esc(r.code)}" ${r.code===cur?'selected':''}>${esc(r.title)}</option>`).join('');
+  }catch(e){}
+  const b=$('#btn-profile');
+  if(b) b.onclick=async()=>{
+    const msg=$('#s-msg'); msg.textContent='';
+    if(!$('#s-name').value.trim()){ msg.textContent='Укажите ФИО'; return; }
+    b.disabled=true;
+    try{ await api('/api/profile',{full_name:$('#s-name').value.trim(),phone:$('#s-phone').value.trim(),
+        department:$('#s-dep').value.trim(),role_code:$('#s-role').value});
+      ME=await api('/api/me'); await refresh(); buildShell(); msg.textContent='Сохранено'; msg.className='okmsg';
+    }catch(e){ msg.textContent=e.message; msg.className='autherr'; }
+    b.disabled=false; };
+}
+
+/* ===== помощь ===== */
+function viewHelp(){
+  const qa=[
+    ['Как понять, что мне нужно пройти?','На «Главной» вверху список «Вам необходимо пройти» со сроками. Полная картина по всем курсам, попыткам и сертификатам — в разделе «Моё обучение».'],
+    ['Чем отличаются типы курсов?','«Обязательный» и «Периодический» назначаются по должности и имеют срок. «Рекомендуемый» и «Дополнительный» помогают углубиться, но срока не имеют. Курсы и направления с отметкой «Скоро» ещё готовятся.'],
+    ['Как проходит экзамен?','Откройте курс и нажмите «Начать экзамен». Число вопросов, время, проходной порог и число попыток указаны на странице курса. После каждого ответа показывается разбор со ссылкой на пункт акта.'],
+    ['Что делать, если экзамен не сдан?','Появятся корректирующие действия: повторите темы, где были ошибки, и отметьте их выполненными — после этого откроется пересдача. Прирост между попытками показывает, насколько вы улучшили результат.'],
+    ['Раздел «Тестирование» влияет на статусы?','Нет. Это тренировка по любым темам: результат не меняет статусы курсов и не выдаёт сертификатов.'],
+    ['Вопрос теста кажется неверным.','После ответа нажмите «Оспорить вопрос». Когда жалоб набирается достаточно, вопрос замораживается до разбора.'],
+    ['Как проверить сертификат?','В разделе «Сертификаты» у каждого сертификата есть QR-код и ссылка «Проверить»: страница проверки открывается без входа в систему.'],
+    ['Как искать по платформе?','Поле поиска в шапке ищет по курсам, темам и текстам норм. Быстро перейти к нему можно клавишей «/» или сочетанием Ctrl+K.']];
+  return hdr('Помощь и поддержка','Как пользоваться платформой','Короткие ответы на частые вопросы. Всё обучение построено на пунктах действующих приказов Минздрава РК.')
+    +`<ol class="steps"><li><b>Откройте «Главную»</b><p>Там ваши обязательные курсы, сроки и процент выполнения.</p></li>
+      <li><b>Изучите темы курса</b><p>В каждой теме норма приведена дословно, рядом — пояснение «на практике» и ссылка на акт.</p></li>
+      <li><b>Сдайте экзамен</b><p>Результат сразу виден, ошибки разобраны по пунктам акта.</p></li>
+      <li><b>Получите сертификат</b><p>Он появится в разделе «Сертификаты» и проверяется по QR-коду.</p></li></ol>
+    <div class="dash-grid"><div class="stack">${qa.map(([q,a])=>`<details class="panel"><summary class="panel-pad" style="cursor:pointer;font-weight:600">${esc(q)}</summary>
+      <p class="note" style="padding:0 24px 20px;font-size:14px;color:var(--ink-2)">${esc(a)}</p></details>`).join('')}</div>
+      <div class="stack"><div class="panel panel-pad"><div class="eyebrow">К кому обратиться</div>
+        <p style="margin-top:10px;font-size:14.5px">Вопросы по должности, назначенным курсам и доступу решает руководитель вашей организации: он видит сотрудников и назначает обучение.</p>
+        <div class="row" style="margin-top:14px"><button class="btn sm" data-go="settings">Проверить мою должность</button></div></div>
+        <div class="panel panel-pad"><div class="eyebrow">Нормативная база</div>
+          <p style="margin-top:10px;font-size:14.5px">Полный список актов, на которые опираются курсы, и ссылки на тексты в «Әділет».</p>
+          <div class="row" style="margin-top:14px"><button class="btn sm" data-go="about">Открыть базу знаний НПА</button></div></div></div></div>`;
+}
+
 /* ===== источники ===== */
 function viewAbout(){
-  return `<div class="hd"><div class="grow"><div class="eyebrow">Нормативная база</div>
+  return `<div class="hd"><div class="grow"><div class="eyebrow">База знаний НПА</div>
       <h2 style="margin-top:6px">Откуда взят материал</h2>
       <p class="lead">Каждая тема и каждый вопрос привязаны к пункту действующего акта. Тексты получены из ИПС «Әділет».</p></div></div>
-    <div class="stack">${Object.values(C.acts).map(a=>{
+    <div class="cgrid">${Object.values(C.acts).map(a=>{
       const n=C.lessons.reduce((s,l)=>s+(l.cards||[]).filter(c=>c.act_code===a.code).length,0);
       return `<div class="panel panel-pad"><div class="row" style="justify-content:space-between;align-items:flex-start">
           <div style="flex:1;min-width:240px"><h3 style="font-size:16px">${esc(a.title)}</h3>
@@ -947,13 +1390,14 @@ function bind(){
   const ra=$('#btn-readall');
   if(ra) ra.onclick=async()=>{ await api('/api/notifications/read',{}); await refresh(); render(); };
   if(VIEW.name==='chief') loadChief();
-  if(VIEW.name==='region') loadRegion();
+  if(VIEW.name==='employees') loadEmployees();
+  if(VIEW.name==='analytics'||VIEW.name==='region') loadAnalytics();
+  if(VIEW.name==='assign') loadAssign();
+  if(VIEW.name==='settings') loadSettings();
   if(VIEW.name==='billing') loadBilling();
   if(VIEW.name==='admin') loadAdmin();
 }
 
 /* ===== старт ===== */
-$$('.tab').forEach(t=>t.onclick=()=>{stopExam();go({name:t.dataset.view});});
-$('#search').addEventListener('input',e=>{ SEARCH=e.target.value;
-  if(SEARCH.trim().length>1||SEARCH==='') render(); });
+initShell();
 boot();
