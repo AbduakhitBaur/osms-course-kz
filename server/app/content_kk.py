@@ -5,7 +5,8 @@
 браузер в static/i18n.js). Если русский текст в курсе поменяли, ключ перестаёт совпадать, и
 пользователь видит русский оригинал: он не может получить устаревший перевод нормы.
 
-Нормы (цитаты актов) сюда не входят: они переводятся только по официальным казахским текстам.
+Нормы (цитаты актов) в казахском виде — только официальные тексты с «Әділет» (norms_*.json), найденные
+по точному совпадению русской цитаты в русском тексте того же акта; своих переводов норм здесь нет.
 """
 import glob, gzip, hashlib, json, os, re
 
@@ -13,34 +14,56 @@ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(BASE, "content_kk")
 _WS = re.compile(r"\s+")
 
-_cache = None  # (подпись файлов, словарь, gzip-тело, etag)
+TEXT_FILES = ("explanations.json", "act_titles.json")  # {русский текст: казахский}: пояснения, вводные, названия актов
+NORM_FILES = {"q": "norms_exact.json", "p": "norms_point.json"}
+# q — цитата нормы целиком; p — цитата была фрагментом пункта, переведён весь пункт (официальный текст «Әділет»)
+
+_cache = {}  # имя -> (подпись файлов, данные, gzip-тело, etag, сырое тело)
 
 
 def norm(s):
     return _WS.sub(" ", s.strip())
 
 
-def _files():
-    return sorted(glob.glob(os.path.join(DIR, "*.json")))
+def _read(name):
+    path = os.path.join(DIR, name)
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
 
 
 def load_map():
-    """Объединённый словарь всех файлов (без кэша)."""
+    """Словарь текстов: пояснения, вводные, названия актов (без кэша)."""
     out = {}
-    for f in _files():
-        with open(f, encoding="utf-8") as fh:
-            out.update(json.load(fh))
+    for name in TEXT_FILES:
+        out.update(_read(name))
     return out
 
 
-def bundle():
-    """(словарь, gzip-тело, etag); пересобирается, если файлы изменились."""
-    global _cache
-    sig = tuple((f, os.path.getmtime(f), os.path.getsize(f)) for f in _files())
-    if _cache and _cache[0] == sig:
-        return _cache[1:]
-    m = load_map()
-    raw = json.dumps(m, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+def load_norms():
+    """{'q': {...}, 'p': {...}} — официальные казахские тексты норм (без кэша)."""
+    return {k: _read(name) for k, name in NORM_FILES.items()}
+
+
+def _pack(key, names, loader):
+    sig = tuple((n, os.path.getmtime(os.path.join(DIR, n)), os.path.getsize(os.path.join(DIR, n)))
+                for n in names if os.path.exists(os.path.join(DIR, n)))
+    c = _cache.get(key)
+    if c and c[0] == sig:
+        return c[1:]
+    data = loader()
+    raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     etag = '"' + hashlib.sha1(raw).hexdigest()[:16] + '"'
-    _cache = (sig, m, gzip.compress(raw, 6), etag, raw)
-    return _cache[1:]
+    c = _cache[key] = (sig, data, gzip.compress(raw, 6), etag, raw)
+    return c[1:]
+
+
+def bundle():
+    """(словарь, gzip-тело, etag, сырое тело) текстов; пересобирается, если файлы изменились."""
+    return _pack("t", TEXT_FILES, load_map)
+
+
+def norms_bundle():
+    """То же для норм."""
+    return _pack("n", tuple(NORM_FILES.values()), load_norms)

@@ -143,12 +143,8 @@ def api_me(request: Request):
         "department": u["department"], "is_org_admin": u["is_org_admin"],
         "is_region_admin": bool(u.get("is_region_admin"))}}
 
-@app.get("/api/content-kk")
-def api_content_kk(request: Request):
-    """Казахский перевод пояснений и вводных текстов {русский текст: казахский}. Только для вошедших:
-    тексты курсов не отдаются анонимно, как и сам /api/content. Браузер просит его, когда включён казахский."""
-    me(request)
-    _, gz, etag, raw = content_kk.bundle()
+def _kk_response(request, pack):
+    _, gz, etag, raw = pack
     hdr = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Accept-Encoding, Cookie"}
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=hdr)
@@ -156,6 +152,19 @@ def api_content_kk(request: Request):
         hdr["Content-Encoding"] = "gzip"
         return Response(gz, media_type="application/json", headers=hdr)
     return Response(raw, media_type="application/json", headers=hdr)
+
+@app.get("/api/content-kk")
+def api_content_kk(request: Request):
+    """Казахский перевод пояснений, вводных текстов и названий актов {русский текст: казахский}. Только для вошедших:
+    тексты курсов не отдаются анонимно, как и сам /api/content. Браузер просит его, когда включён казахский."""
+    me(request)
+    return _kk_response(request, content_kk.bundle())
+
+@app.get("/api/norms-kk")
+def api_norms_kk(request: Request):
+    """Официальные казахские тексты норм из «Әділет»: {"q": {цитата: текст}, "p": {цитата-фрагмент: весь пункт}}."""
+    me(request)
+    return _kk_response(request, content_kk.norms_bundle())
 
 @app.post("/api/profile")
 def profile(request: Request, data: dict = Body(...)):

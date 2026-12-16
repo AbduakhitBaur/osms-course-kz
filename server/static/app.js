@@ -597,10 +597,10 @@ function viewLesson(code){
     </div><div class="norms">
     ${(l.cards||[]).map(card=>{const a=C.acts[card.act_code]||{};
       return `<div class="norm"><div class="norm-h"><span class="pt">п. ${card.point}</span><span class="src">${esc(a.title||'')}</span></div>
-        <div class="norm-b"><div class="quote">${esc(card.norm)}</div>
+        <div class="norm-b"><div class="quote" data-nq>${esc(card.norm)}</div>
           <div class="plain"><b>На практике</b><span>${esc(card.plain||'')}</span></div>
           <div class="srcline"><span>№ ${esc(a.num||'')} от ${esc(a.act_date||'')}${a.reg?` · рег. № ${esc(a.reg)}`:''}</span>
-            ${a.url?`<a href="${esc(a.url)}" target="_blank" rel="noopener">Открыть акт в «Әділет» ${ico('external-link')}</a>`:''}</div>
+            ${a.url?`<a href="${esc(a.url)}" data-href-kk="${esc(a.url.replace('/rus/','/kaz/'))}" target="_blank" rel="noopener">Открыть акт в «Әділет» ${ico('external-link')}</a>`:''}</div>
         </div></div>`;}).join('')}
     </div></div>
     <div class="panel panel-pad row" style="justify-content:space-between">

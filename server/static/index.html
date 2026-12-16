@@ -130,6 +130,10 @@ a{color:var(--accent-ink);text-underline-offset:2px}
 .norm-h .src{font-size:12.5px;color:var(--ink-3);min-width:0;overflow:hidden;text-overflow:ellipsis}
 .norm-b{padding:16px 20px}
 .quote{font-family:var(--serif);font-size:15.5px;line-height:1.62;color:var(--ink);border-left:3px solid var(--accent);padding-left:16px}
+.quote[data-kk]::after{display:block;margin-top:8px;font-family:var(--sans,inherit);font-size:12px;line-height:1.4;color:var(--ink-3)}
+.quote[data-kk="x"]::after{content:"Ресми мәтін: «Әділет» ақпараттық-құқықтық жүйесі"}
+.quote[data-kk="p"]::after{content:"Тармақтың толық ресми мәтіні («Әділет»); орысша цитата — осы тармақтан үзінді"}
+.quote[data-kk="ru"]::after{content:"Норма мәтіні орыс тілінде (түпнұсқа): ресми қазақша мәтін әлі қосылған жоқ"}
 .plain{margin-top:16px;font-size:14.5px;color:var(--ink-2);display:flex;gap:8px}
 .plain b{color:var(--accent-ink);font-weight:650;flex:none}
 .srcline{margin-top:16px;padding-top:12px;border-top:1px solid var(--line-soft);font-size:12.5px;color:var(--ink-3);display:flex;gap:8px;flex-wrap:wrap;align-items:center}

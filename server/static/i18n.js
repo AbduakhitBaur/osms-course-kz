@@ -373,6 +373,27 @@ function applyAttr(el,name){
   const out=tr(v);
   if(out!==v){ if(!m){ m={}; ATT.set(el,m); } m[name]={orig:v,out}; el.setAttribute(name,out); }
 }
+/* Цитаты норм («.quote[data-nq]»): подменяются только официальным казахским текстом акта (Әділет),
+   найденным по точному совпадению русской цитаты; своих переводов норм здесь нет.
+   NQ — цитата целиком; NP — цитата была фрагментом пункта, показывается весь пункт. */
+let NQ=new Map(), NP=new Map(), NLOADED=false;
+const NRM=new Map(), HREF=new Map();
+const nkey=t=>t.replace(/\s+/g,' ').trim();
+function applyNorm(el){
+  if(LANG!=='kk') return;
+  const rec=NRM.get(el);
+  if(rec&&rec.out===el.textContent) return;
+  const orig=rec?rec.orig:el.textContent, k=nkey(orig);
+  let kk=NQ.get(k), kind='x';
+  if(kk===undefined){ kk=NP.get(k); kind='p'; }
+  if(kk!==undefined){ NRM.set(el,{orig,out:kk}); el.textContent=kk; el.setAttribute('data-kk',kind); }
+  else if(NLOADED&&RU.test(orig)) el.setAttribute('data-kk','ru');
+}
+function applyHref(el){
+  if(LANG!=='kk'||HREF.has(el)) return;
+  const kz=el.getAttribute('data-href-kk'), cur=el.getAttribute('href');
+  if(kz&&cur){ HREF.set(el,cur); el.setAttribute('href',kz); }
+}
 function walk(root){
   if(!root) return;
   if(root.nodeType===3){ applyText(root); return; }
@@ -385,6 +406,10 @@ function walk(root){
     const sel=ATTRS.map(a=>'['+a+']').join(',');
     if(root.nodeType===1&&root.matches(sel)) ATTRS.forEach(a=>applyAttr(root,a));
     root.querySelectorAll(sel).forEach(el=>ATTRS.forEach(a=>applyAttr(el,a)));
+    if(root.nodeType===1&&root.matches('[data-nq]')) applyNorm(root);
+    root.querySelectorAll('[data-nq]').forEach(applyNorm);
+    if(root.nodeType===1&&root.matches('[data-href-kk]')) applyHref(root);
+    root.querySelectorAll('[data-href-kk]').forEach(applyHref);
   }
 }
 let TITLE0=null;
@@ -397,6 +422,11 @@ function translateAll(){
 function restoreAll(){
   TXT.forEach((rec,node)=>{ if(node.isConnected&&node.data===rec.out) node.data=rec.orig; });
   ATT.forEach((m,el)=>{ for(const a in m){ if(el.getAttribute(a)===m[a].out) el.setAttribute(a,m[a].orig); } });
+  NRM.forEach((rec,el)=>{ if(el.isConnected&&el.textContent===rec.out) el.textContent=rec.orig; });
+  NRM.clear();
+  document.querySelectorAll('[data-kk]').forEach(el=>el.removeAttribute('data-kk'));
+  HREF.forEach((h,el)=>{ if(el.isConnected) el.setAttribute('href',h); });
+  HREF.clear();
   TXT.clear(); ATT.clear();
   if(TITLE0!==null) document.title=TITLE0;
   obs.takeRecords();
@@ -404,6 +434,8 @@ function restoreAll(){
 function prune(){
   if(TXT.size>6000) TXT.forEach((r,n)=>{ if(!n.isConnected) TXT.delete(n); });
   if(ATT.size>3000) ATT.forEach((r,e)=>{ if(!e.isConnected) ATT.delete(e); });
+  if(NRM.size>400) NRM.forEach((r,e)=>{ if(!e.isConnected) NRM.delete(e); });
+  if(HREF.size>400) HREF.forEach((r,e)=>{ if(!e.isConnected) HREF.delete(e); });
 }
 const obs=new MutationObserver(recs=>{
   if(LANG!=='kk') return;
@@ -442,8 +474,11 @@ async function loadContent(){
   if(!CK_ON||CK_DONE||CK_BUSY||LANG!=='kk') return;
   CK_BUSY=true;
   try{
-    const r=await fetch('/api/content-kk',{credentials:'same-origin'});
-    if(r.ok){ addAll(await r.json()); CK_DONE=true; MISS.clear(); if(LANG==='kk') translateAll(); }
+    const [a,b]=await Promise.all([fetch('/api/content-kk',{credentials:'same-origin'}),fetch('/api/norms-kk',{credentials:'same-origin'})]);
+    if(a.ok) addAll(await a.json());
+    if(b.ok){ const j=await b.json(); NQ=new Map(Object.entries(j.q||{})); NP=new Map(Object.entries(j.p||{})); NLOADED=true; }
+    if(a.ok&&b.ok){ CK_DONE=true; MISS.clear(); }
+    if(LANG==='kk') translateAll();
   }catch(e){} finally{ CK_BUSY=false; }
 }
 function enableContent(){ CK_ON=true; loadContent(); }
