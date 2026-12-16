@@ -302,6 +302,7 @@ async function boot(){
   [C,P,D,L]=await Promise.all([api("/api/content"),api("/api/progress"),api("/api/dashboard"),api("/api/my-learning")]);
   buildShell();
   VIEW={name:'dash'}; history.replaceState({v:VIEW},''); render();
+  if(window.I18N&&I18N.enableContent) I18N.enableContent();   // казахские пояснения и вводные тексты уроков
 }
 async function refresh(keep){ [P,D,L]=await Promise.all([api("/api/progress"),api("/api/dashboard"),api("/api/my-learning")]);
   if(ME.auth&&ME.user){ const pn=$('#pn'); drawBell(!!keep&&!!pn&&!pn.classList.contains('hidden')); drawNav(); } }

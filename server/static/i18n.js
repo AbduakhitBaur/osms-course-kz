@@ -431,10 +431,23 @@ function setLang(l){
   try{ if(l==='kk') localStorage.setItem('lang','kk'); else localStorage.removeItem('lang'); }catch(e){}
   setCookie(l);
   document.documentElement.lang=l;
-  if(l==='kk') translateAll(); else restoreAll();
+  if(l==='kk'){ translateAll(); loadContent(); } else restoreAll();
   document.dispatchEvent(new CustomEvent('langchange',{detail:l}));
 }
+/* Пояснения «На практике» и вводные тексты уроков: большой словарь {русский текст: казахский}.
+   Не лежит в странице, а подгружается после входа (/api/content-kk) и только в казахском режиме.
+   Работает как точное совпадение: если русский текст в курсе изменили, показывается оригинал. */
+let CK_ON=false, CK_DONE=false, CK_BUSY=false;
+async function loadContent(){
+  if(!CK_ON||CK_DONE||CK_BUSY||LANG!=='kk') return;
+  CK_BUSY=true;
+  try{
+    const r=await fetch('/api/content-kk',{credentials:'same-origin'});
+    if(r.ok){ addAll(await r.json()); CK_DONE=true; MISS.clear(); if(LANG==='kk') translateAll(); }
+  }catch(e){} finally{ CK_BUSY=false; }
+}
+function enableContent(){ CK_ON=true; loadContent(); }
 document.documentElement.lang=LANG;
-window.I18N={lang:()=>LANG,set:setLang,t:tr,kk:trKk,translateAll,misses:()=>[...MISS]};
+window.I18N={lang:()=>LANG,set:setLang,t:tr,kk:trKk,translateAll,misses:()=>[...MISS],enableContent};
 if(LANG==='kk'){ setCookie('kk'); translateAll(); }
 })();

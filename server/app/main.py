@@ -2,7 +2,7 @@ import os, json, random, asyncio, glob, logging, datetime as dt
 from fastapi import FastAPI, Request, HTTPException, Body
 from fastapi.responses import FileResponse, JSONResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
-from . import db, auth, logic, api2, video, structure, seed2, verify_page
+from . import db, auth, logic, api2, video, structure, seed2, verify_page, content_kk
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATIC = os.path.join(BASE, "static")
@@ -142,6 +142,20 @@ def api_me(request: Request):
         "org": u["org_name"], "role": u["role_title"], "role_code": u["role_code"],
         "department": u["department"], "is_org_admin": u["is_org_admin"],
         "is_region_admin": bool(u.get("is_region_admin"))}}
+
+@app.get("/api/content-kk")
+def api_content_kk(request: Request):
+    """Казахский перевод пояснений и вводных текстов {русский текст: казахский}. Только для вошедших:
+    тексты курсов не отдаются анонимно, как и сам /api/content. Браузер просит его, когда включён казахский."""
+    me(request)
+    _, gz, etag, raw = content_kk.bundle()
+    hdr = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Accept-Encoding, Cookie"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=hdr)
+    if "gzip" in request.headers.get("accept-encoding", ""):
+        hdr["Content-Encoding"] = "gzip"
+        return Response(gz, media_type="application/json", headers=hdr)
+    return Response(raw, media_type="application/json", headers=hdr)
 
 @app.post("/api/profile")
 def profile(request: Request, data: dict = Body(...)):
