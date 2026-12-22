@@ -122,6 +122,8 @@ def exam_cfg(course_code):
     return {"course_code": course_code, "q_count": 20, "time_min": 30, "pass_pct": 80,
             "max_attempts": 3, "shuffle_q": True, "shuffle_o": True, "cert_months": 12}
 
+TRIAL_LIMIT = 35  # на время бета-теста; штатное значение — 5 (вернуть после теста)
+
 def sub_status(org_id):
     """Подписка организации: активна ли, сколько мест занято."""
     sub = db.q("""SELECT s.*, t.title, t.max_users, t.price_month FROM subscriptions s
@@ -130,7 +132,7 @@ def sub_status(org_id):
     used = db.q("SELECT count(*) AS n FROM users WHERE org_id=%s AND is_active", (org_id,), one=True)["n"]
     if not sub:
         return {"active": True, "trial": True, "title": "Пробный период", "used": used,
-                "limit": 5, "valid_until": None, "left": max(0, 5 - used)}
+                "limit": TRIAL_LIMIT, "valid_until": None, "left": max(0, TRIAL_LIMIT - used)}
     limit = None if sub["max_users"] is None else sub["max_users"] + sub["extra_licenses"]
     active = sub["status"] == "active" and sub["valid_until"] >= dt.date.today()
     return {"active": active, "trial": False, "title": sub["title"], "tariff": sub["tariff_code"],
