@@ -480,10 +480,11 @@ function viewDirection(dcode){
     <div class="hd"><div class="grow"><div class="eyebrow">Направление</div>
       <h2 style="margin-top:6px">${esc(d.title)}</h2><p class="lead">${esc(d.descr||'')}</p></div></div>
     <div class="cgrid">${cl.map(c=>{
-      if(!isPub(c)) return `<details class="panel course soon"><summary class="panel-pad row" style="gap:10px">
-          <span class="stepn">${c.step}</span><h3 style="font-size:16.5px;flex:1">${esc(c.title)}</h3>${soonChip}
-          <span class="note">${courseModules(c).length} тем · показать состав</span></summary>
-        <ul class="modlist">${courseModules(c).map(modRow).join('')}</ul></details>`;
+      if(!isPub(c)) return `<div class="panel course soon"><div class="panel-pad"><div class="row" style="gap:10px;align-items:flex-start">
+          <span class="stepn">${c.step}</span>
+          <div style="flex:1;min-width:200px"><div class="row" style="gap:8px"><h3 style="font-size:16.5px">${esc(c.title)}</h3>${soonChip}</div>
+            <p class="note" style="margin-top:6px">${courseModules(c).length} тем · обучение пока недоступно</p></div>
+          <button class="btn sm" data-course="${c.code}">Состав</button></div></div></div>`;
       const st=courseState(c), a=assignOf(c.code), rec=!!next&&next.code===c.code&&st!=='completed';
       const lv=[...new Set(courseLessons(c).map(l=>l.level))].sort();
       return `<div class="panel course${rec?' rec':''}"><div class="panel-pad">
@@ -493,7 +494,7 @@ function viewDirection(dcode){
             <div class="row" style="gap:8px"><h3 style="font-size:16.5px">${esc(c.title)}</h3>
               ${stateChip(st)}${a?`<span class="chip ${a.kind==='mandatory'?'crit':a.kind==='periodic'?'warn':'open'}">${KIND[a.kind]}</span>`:''}
               ${rec?'<span class="chip rec">Рекомендуем начать</span>':''}</div>
-            <p class="note" style="margin-top:6px">${esc(c.intro||'')}</p>
+            <p class="note clamp" title="${esc(c.intro||'')}" style="margin-top:6px">${esc(c.intro||'')}</p>
             <div class="row" style="gap:6px;margin-top:9px">${lv.map(levelChip).join('')}
               <span class="note">${courseLessons(c).length} тем · ${courseQ(c)} вопросов${a&&a.due_date?` · до ${dmy(a.due_date)}`:''}</span></div>
           </div>
@@ -511,25 +512,32 @@ function viewCourse(ccode){
       <button class="linkbtn" data-dir="${d.code}">${esc(d.title)}</button> → ${esc(c.title)}</div>
     <div class="hd"><div class="grow"><div class="row" style="gap:8px"><div class="eyebrow">Курс · шаг ${c.step}</div>${soonChip}</div>
       <h2 style="margin-top:6px">${esc(c.title)}</h2><p class="lead">Курс ещё готовится: показан состав, обучение и экзамен пока недоступны.</p></div></div>
-    <div class="panel course soon"><ul class="modlist">${mods.map(modRow).join('')}</ul></div>`;
+    <div class="cgrid">${mods.map(m=>{ const o=m.link?modOf(m.link):null;
+      return `<div class="panel course soon"><div class="panel-pad"><h3 style="font-size:16px">${esc(m.title)}</h3>
+        <div style="margin-top:10px">${m.status==='ссылка'?(o?`<button class="linkbtn" data-course="${o.course_code}">→ оригинал: ${esc(o.title)}</button>`:'<span class="note">ссылка на оригинал</span>'):isPub(m)?'':soonChip}</div></div></div>`;}).join('')}</div>`;
   const cfg=c.exam||{q_count:20,time_min:30,pass_pct:80,max_attempts:3};
-  const lessonRow=l=>`<div class="panel"><div class="panel-pad" style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
+  const lessonRow=(l,mt)=>`<div class="panel"><div class="panel-pad" style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
       <div style="flex:1;min-width:220px">
+        ${mt&&mt!==l.title?`<div class="eyebrow" style="margin-bottom:4px">${esc(mt)}</div>`:''}
         <div class="row" style="gap:8px"><h3 style="font-size:16px">${esc(l.title)}</h3>${levelChip(l.level)}
           ${readL(l.code)?'<span class="chip done">Изучена</span>':''}
           ${l.video?'<span class="chip vid">Видео</span>':''}</div>
-        <p class="note" style="margin-top:6px">${esc(l.intro||'')}</p>
+        <p class="note clamp" title="${esc(l.intro||'')}" style="margin-top:6px">${esc(l.intro||'')}</p>
         <p class="note" style="margin-top:5px;color:var(--ink-3)">${(l.cards||[]).length} норм · ${l.questions||0} вопросов · ~${l.duration_min||15} мин</p>
       </div>${favBtn('lesson',l.code)}
       <button class="btn sm" data-lesson="${l.code}">${readL(l.code)?'Повторить':'Изучить'}</button></div></div>`;
-  const body = mods.length
-    ? mods.map((m,i)=>!isPub(m)||!ls.some(l=>l.module_code===m.code)
-        ? `<ul class="modlist">${modRow(m)}</ul>`
-        : `<div class="block"><h3 class="bh">${esc(m.title)}</h3>
-        <div class="cgrid">${ls.filter(l=>l.module_code===m.code).map(lessonRow).join('')}</div></div>`).join('')
-      + (ls.some(l=>!l.module_code)?`<div class="block"><h3 class="bh">Дополнительные темы</h3>
-        <div class="cgrid">${ls.filter(l=>!l.module_code).map(lessonRow).join('')}</div></div>`:'')
-    : `<div class="cgrid">${ls.map(lessonRow).join('')}</div>`;
+  const modCard=m=>{ const o=m.link?modOf(m.link):null;
+    return `<div class="panel course soon"><div class="panel-pad"><div class="eyebrow">Тема готовится</div>
+      <h3 style="font-size:16px;margin-top:4px">${esc(m.title)}</h3>
+      <div style="margin-top:10px">${m.status==='ссылка'?(o?`<button class="linkbtn" data-course="${o.course_code}">→ оригинал: ${esc(o.title)}</button>`:'<span class="note">ссылка на оригинал</span>'):soonChip}</div></div></div>`; };
+  // все темы курса — одной сеткой, карточки одного размера, в строку на всю ширину
+  const cards = mods.length
+    ? mods.map(m=>!isPub(m)||!ls.some(l=>l.module_code===m.code)
+        ? modCard(m)
+        : ls.filter(l=>l.module_code===m.code).map(l=>lessonRow(l,m.title)).join('')).join('')
+      + ls.filter(l=>!l.module_code).map(l=>lessonRow(l,'Дополнительная тема')).join('')
+    : ls.map(l=>lessonRow(l)).join('');
+  const body = `<div class="cgrid">${cards}</div>`;
   return `<div class="crumb"><button class="linkbtn" data-go="catalog">Каталог</button> →
       <button class="linkbtn" data-dir="${d.code}">${esc(d.title)}</button> → ${esc(c.title)}</div>
     <div class="hd"><div class="grow">

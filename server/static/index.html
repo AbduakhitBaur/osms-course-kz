@@ -202,7 +202,8 @@ footer{border-top:1px solid var(--line);padding:16px 32px 24px;color:var(--ink-3
 .linkbtn{color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px;font-size:inherit}
 .linkbtn:hover{color:var(--accent-hover)}
 
-.dirgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.dirgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));grid-auto-rows:1fr;gap:16px}
+.dirgrid>.dircard{height:100%}
 .dircard{display:flex;gap:16px;align-items:flex-start;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--shadow);transition:border-color .18s var(--ease),box-shadow .18s var(--ease),transform .18s var(--ease);width:100%}
 .dircard:hover{border-color:var(--accent);box-shadow:var(--shadow-hover);transform:translateY(-1px)}
 .dirmark{width:40px;height:40px;flex:none;border-radius:12px;background:var(--accent-wash);color:var(--accent-ink);display:grid;place-items:center;font-family:var(--sans);font-size:13px;font-weight:700}
@@ -443,8 +444,12 @@ div.crumb{border-bottom:0;font-size:13px;color:var(--ink-3)}
 main{padding:24px 32px 40px;flex:1;min-width:0}
 .narrow{max-width:960px}
 .dash-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(300px,2fr);gap:24px;align-items:start}
-.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:16px;align-items:start}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));grid-auto-rows:1fr;gap:16px;align-items:stretch}
 .cgrid>.block{margin-top:0}
+.cgrid>.panel:not(.tcard){height:100%;display:flex;flex-direction:column}
+.cgrid>.panel:not(.tcard)>.panel-pad{flex:1}
+.cgrid>.panel:not(.tcard)>.panel-pad{align-content:space-between}
+.cgrid .clamp{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
 .norms{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(520px,100%),1fr));gap:16px;align-items:start}
 .norms .norm+.norm{margin-top:0}
 .lesson-cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start}
