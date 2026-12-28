@@ -54,5 +54,23 @@
     "mime": "image/webp",
     "required": false,
     "sort": 30
+  },
+  {
+    "lesson": "K01.1.3",
+    "kind": "slides",
+    "title": "Презентация «Прикрепление к организации ПМСП: стандартная ситуация» (Приказ № ҚР ДСМ-194/2020)",
+    "url": "deck:prikreplenie-organizaciya-pmsp-standartnaya-situaciya",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "K01.1.3",
+    "kind": "slides",
+    "title": "Презентация «Прикрепление: особые категории и государственная услуга» (Приказ № ҚР ДСМ-194/2020)",
+    "url": "deck:prikreplenie-osobye-kategorii-gosuslugi",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 31
   }
 ]
