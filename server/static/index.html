@@ -444,7 +444,10 @@ div.crumb{border-bottom:0;font-size:13px;color:var(--ink-3)}
 main{padding:24px 32px 40px;flex:1;min-width:0}
 .narrow{max-width:960px}
 .dash-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(300px,2fr);gap:24px;align-items:start}
-.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));grid-auto-rows:1fr;gap:16px;align-items:stretch}
+.cgrid{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr;gap:16px;align-items:stretch}
+@media (min-width:560px){.cgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:900px){.cgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1280px){.cgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .cgrid>.block{margin-top:0}
 .cgrid>.panel:not(.tcard){height:100%;display:flex;flex-direction:column}
 .cgrid>.panel:not(.tcard)>.panel-pad{flex:1}
