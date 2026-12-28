@@ -63,6 +63,57 @@ def test_absorb_matrix_and_idempotent(seeded):
     assert snap == [db.q(s) for s in ("SELECT * FROM assignments ORDER BY id", "SELECT * FROM role_courses ORDER BY id",
                                       "SELECT code,course_code FROM lessons ORDER BY code", "SELECT code,status FROM courses ORDER BY code")]
 
+@pytest.fixture
+def seeded1(db):
+    """Направление 1: A — назначения на два старых курса прикрепления и участка, B — на c-dist-visit, C — попытка и сертификат."""
+    q, ex = db.q, db.ex
+    org = q("INSERT INTO organizations(name) VALUES('Клиника') RETURNING id", one=True)["id"]
+    u = {}
+    for n in "ABC":
+        u[n] = q("INSERT INTO users(org_id,full_name,email,password_hash) VALUES(%s,%s,%s,'x') RETURNING id",
+                 (org, n, f"{n}@t.kz"), one=True)["id"]
+    ex("""INSERT INTO assignments(user_id,course_code,kind,due_date) VALUES
+          (%s,'c-attach-base','recommended','2026-12-01'),(%s,'c-dist-base','mandatory','2026-11-01'),
+          (%s,'c-dist-visit','mandatory','2026-12-15')""", (u["A"], u["A"], u["B"]))
+    att = q("""INSERT INTO attempts(user_id,course_code,ticket,total,correct_cnt,pct,passed,finished_at)
+               VALUES(%s,'c-attach-base','[]',5,5,100,TRUE,now()) RETURNING id""", (u["C"],), one=True)["id"]
+    ex("INSERT INTO certificates(user_id,course_code,code,pct,valid_until) VALUES(%s,'c-attach-base','CERT-2',100,'2027-10-18')", (u["C"],))
+    ex("INSERT INTO corrective_actions(user_id,course_code,attempt_id,lesson_code,errors) VALUES(%s,'c-attach-base',%s,'L1.2',2)", (u["C"], att))
+    ex("INSERT INTO lesson_progress(user_id,lesson_code) VALUES(%s,'L1.2')", (u["C"],))
+    structure.load_structure(PATH)
+    return db, u
+
+def test_absorb_direction1_archives_and_repoints(seeded1):
+    db, u = seeded1
+    r = structure.absorb_direction1()
+    assert r == {"moved_lessons": 0, "repointed_assignments": 3, "archived_courses": 3}
+    st = {x["code"]: x["status"] for x in db.q("SELECT code,status FROM courses")}
+    assert [st[c] for c in ("c-attach-base", "c-dist-base", "c-dist-visit")] == ["архив"] * 3
+    assert st["K01.1"] == st["K01.2"] == "опубликован" and st["c-osms-right"] == "опубликован"
+    a = db.q("SELECT course_code,kind,due_date::text d FROM assignments WHERE user_id=%s", (u["A"],))
+    assert a == [{"course_code": "K01.1", "kind": "mandatory", "d": "2026-11-01"}]   # жёстче: срок раньше
+    assert db.q("SELECT course_code FROM assignments WHERE user_id=%s", (u["B"],)) == [{"course_code": "K01.2"}]
+    # старые уроки остаются в архивных курсах, на уроки K01.x они не переезжают
+    lc = {x["code"]: x["course_code"] for x in db.q("SELECT code,course_code FROM lessons")}
+    assert (lc["L1.2"], lc["L2.3"], lc["U1"], lc["L1.3"], lc["L2.1"]) == (
+        "c-attach-base", "c-attach-base", "c-dist-base", "c-dist-visit", "c-dist-visit")
+    # история сохранена
+    assert db.q("SELECT course_code,passed FROM attempts WHERE user_id=%s", (u["C"],)) == [{"course_code": "c-attach-base", "passed": True}]
+    assert db.q("SELECT count(*) n FROM certificates WHERE code='CERT-2' AND NOT revoked", one=True)["n"] == 1
+    assert db.q("SELECT count(*) n FROM lesson_progress WHERE lesson_code='L1.2'", one=True)["n"] == 1
+    assert db.q("SELECT course_code FROM corrective_actions WHERE user_id=%s", (u["C"],))[0]["course_code"] == "K01.1"
+
+def test_absorb_direction1_matrix_idempotent_and_hidden(seeded1):
+    db, _ = seeded1
+    structure.absorb_direction1()
+    assert db.q("SELECT count(*) n FROM role_courses WHERE course_code IN ('c-attach-base','c-dist-base','c-dist-visit')", one=True)["n"] == 0
+    snap = [db.q(s) for s in ("SELECT * FROM assignments ORDER BY id", "SELECT * FROM role_courses ORDER BY id",
+                              "SELECT code,course_code FROM lessons ORDER BY code", "SELECT code,status FROM courses ORDER BY code")]
+    assert structure.absorb_direction1() == {"moved_lessons": 0, "repointed_assignments": 0, "archived_courses": 0}
+    structure.load_structure(PATH)                   # повторная загрузка структуры не откатывает поглощение
+    assert snap == [db.q(s) for s in ("SELECT * FROM assignments ORDER BY id", "SELECT * FROM role_courses ORDER BY id",
+                                      "SELECT code,course_code FROM lessons ORDER BY code", "SELECT code,status FROM courses ORDER BY code")]
+
 def test_schema4_applies_twice_without_changes(db):
     from conftest import apply_schema4
     apply_schema4()   # первая миграция на базе с уже загруженными уроками

@@ -48,6 +48,7 @@ async def _startup():
     if os.path.exists(sp) and db.q("SELECT 1 FROM courses LIMIT 1", one=True):
         structure.load_structure(sp)
         structure.absorb_direction2()
+        structure.absorb_direction1()
         _load_all_content(os.path.join(BASE, "content"))
         try:   # файлы тем (презентации и т. п.); сбой не валит старт
             seed2.load_materials(os.path.join(BASE, "content", "materials.json"))

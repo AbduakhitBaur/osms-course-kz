@@ -10,6 +10,9 @@ OLD_DIRECTIONS = {"attach": "d01", "district": "d01", "vaccine": "d02", "checkup
 OLD_TO_NEW = {"c-chk-base": "K02.1", "c-chk-screen": "K02.1", "c-disp-base": "K02.2", "c-vax-base": "K02.3"}
 LESSON_HOME = {"P1": ("K02.1", "K02.1.1"), "P2": ("K02.1", "K02.1.2"), "D1": ("K02.2", "K02.2.1"),
                "V1": ("K02.3", "K02.3.1"), "V2": ("K02.3", "K02.3.3")}
+# поглощение направления 1: старые курсы -> K01.x. Уроки не переезжают: темы K01.1.3, K01.1.4 и K01.2.x
+# имеют свои уроки, старые остаются в архивных курсах (история попыток и сертификатов сохраняется)
+OLD_TO_NEW_D01 = {"c-attach-base": "K01.1", "c-dist-base": "K01.1", "c-dist-visit": "K01.2"}
 KIND_RANK = {"mandatory": 0, "periodic": 1, "recommended": 2, "optional": 3}   # меньше = жёстче
 
 def load_structure(path):
@@ -56,13 +59,21 @@ def _exam_settings(cur, course, refresh=False):
 
 def absorb_direction2():
     """Старые курсы направления 2 -> K02.1-3. Все шаги в одной транзакции, повтор ничего не меняет."""
-    olds = list(OLD_TO_NEW)
+    return _absorb(OLD_TO_NEW, LESSON_HOME)
+
+def absorb_direction1():
+    """Старые курсы направления 1 -> K01.1, K01.2 (уроки остаются в архивных курсах). Повтор ничего не меняет."""
+    return _absorb(OLD_TO_NEW_D01, {})
+
+def _absorb(old_to_new, lesson_home):
+    olds = list(old_to_new)
     with db.pool.connection() as conn, conn.cursor() as cur:
-        cur.execute("SELECT code FROM courses WHERE code = ANY(%s)", (sorted(set(OLD_TO_NEW.values())),))
-        if len(cur.fetchall()) != 3:
-            raise RuntimeError("сначала load_structure: курсов K02.1-3 нет")
+        targets = sorted(set(old_to_new.values()))
+        cur.execute("SELECT code FROM courses WHERE code = ANY(%s)", (targets,))
+        if len(cur.fetchall()) != len(targets):
+            raise RuntimeError("сначала load_structure: нет курсов " + ", ".join(targets))
         moved = 0
-        for lesson, (course, module) in LESSON_HOME.items():
+        for lesson, (course, module) in lesson_home.items():
             cur.execute("""UPDATE lessons SET course_code=%s, module_code=%s
                            WHERE code=%s AND (course_code<>%s OR module_code IS DISTINCT FROM %s)""",
                         (course, module, lesson, course, module))
@@ -70,8 +81,8 @@ def absorb_direction2():
             cur.execute("UPDATE modules SET status='опубликован' WHERE code=%s AND status='планируется'", (module,))
         cur.execute("INSERT INTO video_slots(lesson_code) SELECT code FROM lessons ON CONFLICT DO NOTHING")
         repointed = 0
-        for new in sorted(set(OLD_TO_NEW.values())):
-            src = [o for o, n in OLD_TO_NEW.items() if n == new]
+        for new in targets:
+            src = [o for o, n in old_to_new.items() if n == new]
             cur.execute("SELECT DISTINCT user_id FROM assignments WHERE course_code = ANY(%s)", (src,))
             for (uid,) in [tuple(r.values()) for r in cur.fetchall()]:
                 cur.execute("SELECT * FROM assignments WHERE user_id=%s AND course_code = ANY(%s)", (uid, src + [new]))
