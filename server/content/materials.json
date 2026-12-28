@@ -180,5 +180,338 @@
     "mime": "image/webp",
     "required": false,
     "sort": 33
+  },
+  {
+    "lesson": "K01.4.3",
+    "kind": "slides",
+    "title": "Презентация «Телемедицина», часть 1: Основа, термины, формы и сроки (Приказ № ҚР ДСМ-12)",
+    "url": "deck:telemedicina-chast-1",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "K01.4.3",
+    "kind": "slides",
+    "title": "Презентация «Телемедицина», часть 2: Консультация, консилиум и наблюдение (Приказ № ҚР ДСМ-12)",
+    "url": "deck:telemedicina-chast-2",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 31
+  },
+  {
+    "lesson": "K01.4.3",
+    "kind": "slides",
+    "title": "Презентация «Телемедицина», часть 3: Требования, данные, оплата и проверка (Приказ № ҚР ДСМ-12)",
+    "url": "deck:telemedicina-chast-3",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 32
+  },
+  {
+    "lesson": "K01.2.1",
+    "kind": "slides",
+    "title": "Презентация «Маршрутизация пациентов», часть 1: Уровни помощи и путь пациента в ПМСП (Приказы № ҚР ДСМ-27/2022, № 49)",
+    "url": "deck:marshrutizaciya-pacientov-chast-1",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "K01.2.1",
+    "kind": "slides",
+    "title": "Презентация «Маршрутизация пациентов», часть 2: Плановая госпитализация (Приказы № ҚР ДСМ-27/2022, № 49)",
+    "url": "deck:marshrutizaciya-pacientov-chast-2",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 31
+  },
+  {
+    "lesson": "K01.2.1",
+    "kind": "slides",
+    "title": "Презентация «Маршрутизация пациентов», часть 3: Нештатные ситуации, перевод, выписка и экстренный маршрут (Приказы № ҚР ДСМ-27/2022, № 49)",
+    "url": "deck:marshrutizaciya-pacientov-chast-3",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 32
+  },
+  {
+    "lesson": "K01.2.1",
+    "kind": "slides",
+    "title": "Презентация «Маршрутизация пациентов», часть 4: Неясности, практика и проверка (Приказы № ҚР ДСМ-27/2022, № 49)",
+    "url": "deck:marshrutizaciya-pacientov-chast-4",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 33
+  },
+  {
+    "lesson": "K01.2.2",
+    "kind": "slides",
+    "title": "Презентация «Внутренняя маршрутизация в медицинской организации», часть 1: Приёмное отделение: структура и оснащение (Приказы № ҚР ДСМ-27/2021, № ҚР ДСМ-27/2022)",
+    "url": "deck:vnutrennyaya-marshrutizaciya-chast-1",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "K01.2.2",
+    "kind": "slides",
+    "title": "Презентация «Внутренняя маршрутизация в медицинской организации», часть 2: Триаж и маршруты красной, жёлтой, зелёной зон (Приказы № ҚР ДСМ-27/2021, № ҚР ДСМ-27/2022)",
+    "url": "deck:vnutrennyaya-marshrutizaciya-chast-2",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 31
+  },
+  {
+    "lesson": "K01.2.2",
+    "kind": "slides",
+    "title": "Презентация «Внутренняя маршрутизация в медицинской организации», часть 3: Документы и экстренная и плановая госпитализация (Приказы № ҚР ДСМ-27/2021, № ҚР ДСМ-27/2022)",
+    "url": "deck:vnutrennyaya-marshrutizaciya-chast-3",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 32
+  },
+  {
+    "lesson": "K01.2.2",
+    "kind": "slides",
+    "title": "Презентация «Внутренняя маршрутизация в медицинской организации», часть 4: Первые дни в стационаре, перевод и выписка (Приказы № ҚР ДСМ-27/2021, № ҚР ДСМ-27/2022)",
+    "url": "deck:vnutrennyaya-marshrutizaciya-chast-4",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 33
+  },
+  {
+    "lesson": "K01.2.2",
+    "kind": "slides",
+    "title": "Презентация «Внутренняя маршрутизация в медицинской организации», часть 5: Неясности, практика и проверка знаний (Приказы № ҚР ДСМ-27/2021, № ҚР ДСМ-27/2022)",
+    "url": "deck:vnutrennyaya-marshrutizaciya-chast-5",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 34
+  },
+  {
+    "lesson": "K01.2.3",
+    "kind": "slides",
+    "title": "Презентация «Преемственность медицинской помощи», часть 1: Основы и приёмное отделение (Приказы № ҚР ДСМ-27/2022, № 49, № ҚР ДСМ-225/2020)",
+    "url": "deck:preemstvennost-medicinskoj-pomoshchi-chast-1",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "K01.2.3",
+    "kind": "slides",
+    "title": "Презентация «Преемственность медицинской помощи», часть 2: Скорая помощь, мобильные бригады и медицинская авиация (Приказы № ҚР ДСМ-27/2022, № 49, № ҚР ДСМ-225/2020)",
+    "url": "deck:preemstvennost-medicinskoj-pomoshchi-chast-2",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 31
+  },
+  {
+    "lesson": "K01.2.3",
+    "kind": "slides",
+    "title": "Презентация «Преемственность медицинской помощи», часть 3: Выписка, перевод, Портал и взаимодействие (Приказы № ҚР ДСМ-27/2022, № 49, № ҚР ДСМ-225/2020)",
+    "url": "deck:preemstvennost-medicinskoj-pomoshchi-chast-3",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 32
+  },
+  {
+    "lesson": "K01.2.3",
+    "kind": "slides",
+    "title": "Презентация «Преемственность медицинской помощи», часть 4: Нормативная база, неясности, практика и проверка (Приказы № ҚР ДСМ-27/2022, № 49, № ҚР ДСМ-225/2020)",
+    "url": "deck:preemstvennost-medicinskoj-pomoshchi-chast-4",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 33
+  },
+  {
+    "lesson": "K01.3.1",
+    "kind": "slides",
+    "title": "Презентация «Организация амбулаторно-поликлинической помощи», часть 1: Основы: уровни, места и источники оплаты (Приказы № ҚР ДСМ-37, № 49, № ҚР ДСМ-90)",
+    "url": "deck:ambulatorno-poliklinicheskaya-pomosch-chast-1",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "K01.3.1",
+    "kind": "slides",
+    "title": "Презентация «Организация амбулаторно-поликлинической помощи», часть 2: Направление, запись, приём и документы (Приказы № ҚР ДСМ-37, № 49, № ҚР ДСМ-90)",
+    "url": "deck:ambulatorno-poliklinicheskaya-pomosch-chast-2",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 31
+  },
+  {
+    "lesson": "K01.3.1",
+    "kind": "slides",
+    "title": "Презентация «Организация амбулаторно-поликлинической помощи», часть 3: Маршрут, приложения 1–7 и связь с ПМСП (Приказы № ҚР ДСМ-37, № 49, № ҚР ДСМ-90)",
+    "url": "deck:ambulatorno-poliklinicheskaya-pomosch-chast-3",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 32
+  },
+  {
+    "lesson": "K01.3.1",
+    "kind": "slides",
+    "title": "Презентация «Организация амбулаторно-поликлинической помощи», часть 4: Неясности, практика и проверка знаний (Приказы № ҚР ДСМ-37, № 49, № ҚР ДСМ-90)",
+    "url": "deck:ambulatorno-poliklinicheskaya-pomosch-chast-4",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 33
+  },
+  {
+    "lesson": "K01.3.2",
+    "kind": "slides",
+    "title": "Презентация «Дневной стационар», часть 1: Основы: акт, термины, режим и оплата (Приказ № 106)",
+    "url": "deck:dnevnoj-stacionar-chast-1",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "K01.3.2",
+    "kind": "slides",
+    "title": "Презентация «Дневной стационар», часть 2: Маршрут пациента, направление и перечни (Приказ № 106)",
+    "url": "deck:dnevnoj-stacionar-chast-2",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 31
+  },
+  {
+    "lesson": "K01.3.2",
+    "kind": "slides",
+    "title": "Презентация «Дневной стационар», часть 3: Первичный уровень и помощь на дому (Приказ № 106)",
+    "url": "deck:dnevnoj-stacionar-chast-3",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 32
+  },
+  {
+    "lesson": "K01.3.2",
+    "kind": "slides",
+    "title": "Презентация «Дневной стационар», часть 4: Вторичный и третичный уровни, сравнение (Приказ № 106)",
+    "url": "deck:dnevnoj-stacionar-chast-4",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 33
+  },
+  {
+    "lesson": "K01.3.2",
+    "kind": "slides",
+    "title": "Презентация «Дневной стационар», часть 5: Ресурсы, документы, разбор и проверка (Приказ № 106)",
+    "url": "deck:dnevnoj-stacionar-chast-5",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 34
+  },
+  {
+    "lesson": "K01.3.3",
+    "kind": "slides",
+    "title": "Презентация «Стационарная помощь», часть 1: Основы: акт, термины, организация помощи, приложения 1–2 (Приказ № ҚР ДСМ-27/2022)",
+    "url": "deck:stacionarnaya-pomosch-chast-1",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "K01.3.3",
+    "kind": "slides",
+    "title": "Презентация «Стационарная помощь», часть 2: Пребывание в стационаре, выписка и экстренная госпитализация (Приказ № ҚР ДСМ-27/2022)",
+    "url": "deck:stacionarnaya-pomosch-chast-2",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 31
+  },
+  {
+    "lesson": "K01.3.3",
+    "kind": "slides",
+    "title": "Презентация «Стационарная помощь», часть 3: Плановая госпитализация и Портал Бюро госпитализации (Приказ № ҚР ДСМ-27/2022)",
+    "url": "deck:stacionarnaya-pomosch-chast-3",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 32
+  },
+  {
+    "lesson": "K01.3.3",
+    "kind": "slides",
+    "title": "Презентация «Стационарная помощь», часть 4: Справочник, практика и проверка (Приказ № ҚР ДСМ-27/2022)",
+    "url": "deck:stacionarnaya-pomosch-chast-4",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 33
+  },
+  {
+    "lesson": "K01.4.1",
+    "kind": "slides",
+    "title": "Презентация «Неотложная медицинская помощь», часть 1: Основы, уровни организаций и кабинет неотложной помощи (Приказ № 49)",
+    "url": "deck:neotlozhnaya-medicinskaya-pomosch-chast-1",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "K01.4.1",
+    "kind": "slides",
+    "title": "Презентация «Неотложная медицинская помощь», часть 2: Госпитализация, фильтр, мобильные бригады и навыки (Приказ № 49)",
+    "url": "deck:neotlozhnaya-medicinskaya-pomosch-chast-2",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 31
+  },
+  {
+    "lesson": "K01.4.1",
+    "kind": "slides",
+    "title": "Презентация «Неотложная медицинская помощь», часть 3: Штаты, оснащение, неясности, практика и проверка (Приказ № 49)",
+    "url": "deck:neotlozhnaya-medicinskaya-pomosch-chast-3",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 32
+  },
+  {
+    "lesson": "K01.4.2",
+    "kind": "slides",
+    "title": "Презентация «Скорая медицинская помощь», часть 1: Основы и устройство службы СМП (Приказ № ҚР ДСМ-225/2020)",
+    "url": "deck:skoraya-medicinskaya-pomosch-chast-1",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "K01.4.2",
+    "kind": "slides",
+    "title": "Презентация «Скорая медицинская помощь», часть 2: Вызов 103 и категории срочности (Приказ № ҚР ДСМ-225/2020)",
+    "url": "deck:skoraya-medicinskaya-pomosch-chast-2",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 31
+  },
+  {
+    "lesson": "K01.4.2",
+    "kind": "slides",
+    "title": "Презентация «Скорая медицинская помощь», часть 3: Бригады, обслуживание вызова и передача пациента (Приказ № ҚР ДСМ-225/2020)",
+    "url": "deck:skoraya-medicinskaya-pomosch-chast-3",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 32
+  },
+  {
+    "lesson": "K01.4.2",
+    "kind": "slides",
+    "title": "Презентация «Скорая медицинская помощь», часть 4: Медицинская авиация (Приказ № ҚР ДСМ-225/2020)",
+    "url": "deck:skoraya-medicinskaya-pomosch-chast-4",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 33
+  },
+  {
+    "lesson": "K01.4.2",
+    "kind": "slides",
+    "title": "Презентация «Скорая медицинская помощь», часть 5: Справочник, практика и проверка (Приказ № ҚР ДСМ-225/2020)",
+    "url": "deck:skoraya-medicinskaya-pomosch-chast-5",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 34
   }
 ]
