@@ -513,5 +513,14 @@
     "mime": "image/webp",
     "required": false,
     "sort": 34
+  },
+  {
+    "lesson": "K01.1.4",
+    "kind": "slides",
+    "title": "Презентация «Участковая служба: помощь на дому» (Приказ № ҚР ДСМ-90)",
+    "url": "deck:uchastkovaya-sluzhba-pomosch-na-domu",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 34
   }
 ]
