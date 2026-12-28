@@ -42,6 +42,7 @@ async def _startup():
     _apply_schema("schema2.sql")
     _apply_schema("schema3.sql")
     _apply_schema("schema4.sql")
+    _apply_schema("schema5.sql")
     # порядок: сид прежних курсов (в проде уже есть), структура, поглощение; всё идемпотентно
     sp = os.path.join(BASE, "structure.json")
     if os.path.exists(sp) and db.q("SELECT 1 FROM courses LIMIT 1", one=True):
@@ -383,7 +384,7 @@ def exam_finish(request: Request, data: dict = Body(...)):
 # ---------- тренажёр ----------
 @app.post("/api/drill/start")
 def drill_start(request: Request, data: dict = Body(...)):
-    me(request)
+    u = me(request)
     where, params = ["NOT q.frozen", "c.status='опубликован'"], []
     if data.get("direction"):
         where.append("c.direction_code=%s"); params.append(data["direction"])
@@ -410,17 +411,125 @@ def drill_start(request: Request, data: dict = Body(...)):
         out.append({"code": r["code"], "body": r["body"], "level": r["level"], "act": r["act_code"],
                     "point": r["point"], "lesson": r["lesson_code"],
                     "options": [r["options"][i] for i in idx], "map": idx})
-    return {"questions": out}
+    run = None
+    if out:   # тест сохраняется сразу: ответы пишутся по мере прохождения, результат виден в «Мои результаты»
+        run = db.q("""INSERT INTO drill_runs(user_id,direction_code,course_code,level,total,ticket)
+                      VALUES(%s,%s,%s,%s,%s,%s) RETURNING id""",
+                   (u["id"], data.get("direction") or None, data.get("course") or None,
+                    int(data["level"]) if data.get("level") else None, len(out),
+                    json.dumps([x["code"] for x in out])), one=True)["id"]
+    return {"questions": out, "run": run}
 
 @app.post("/api/drill/check")
 def drill_check(request: Request, data: dict = Body(...)):
-    me(request)
+    u = me(request)
     qq = db.q("SELECT * FROM questions WHERE code=%s", (data.get("question"),), one=True)
     if not qq:
         raise HTTPException(404, "Вопрос не найден")
+    is_right = data.get("chosen") == qq["correct"]
+    run_id = data.get("run")
+    if isinstance(run_id, int):   # без run (старая вкладка браузера) проверка работает как раньше, но ответ не сохраняется
+        run = db.q("SELECT id, finished_at, ticket FROM drill_runs WHERE id=%s AND user_id=%s",
+                   (data["run"], u["id"]), one=True)
+        if run and not run["finished_at"] and qq["code"] in run["ticket"]:
+            db.ex("""INSERT INTO drill_answers(run_id,question_code,chosen,is_right)
+                     VALUES(%s,%s,%s,%s) ON CONFLICT (run_id,question_code) DO NOTHING""",
+                  (run["id"], qq["code"], data.get("chosen"), is_right))
     act = db.q("SELECT * FROM acts WHERE code=%s", (qq["act_code"],), one=True)
-    return {"right": data.get("chosen") == qq["correct"], "correct": qq["correct"],
+    return {"right": is_right, "correct": qq["correct"],
             "explain": qq["explain"], "act": act, "point": qq["point"]}
+
+def _drill_delta(u_id, run):
+    """Прирост к предыдущему завершённому тесту с теми же условиями (направление, курс, уровень)."""
+    prev = db.q("""SELECT pct FROM drill_runs WHERE user_id=%s AND finished_at IS NOT NULL AND id<>%s
+                   AND direction_code IS NOT DISTINCT FROM %s AND course_code IS NOT DISTINCT FROM %s
+                   AND level IS NOT DISTINCT FROM %s ORDER BY finished_at DESC LIMIT 1""",
+                (u_id, run["id"], run["direction_code"], run["course_code"], run["level"]), one=True)
+    return (run["pct"] - prev["pct"]) if prev else None
+
+@app.post("/api/drill/finish")
+def drill_finish(request: Request, data: dict = Body(...)):
+    u = me(request)
+    run = db.q("SELECT * FROM drill_runs WHERE id=%s AND user_id=%s", (data.get("run"), u["id"]), one=True)
+    if not run:
+        raise HTTPException(404, "Тест не найден")
+    if not run["finished_at"]:
+        right = db.q("SELECT count(*) AS n FROM drill_answers WHERE run_id=%s AND is_right",
+                     (run["id"],), one=True)["n"]
+        total = run["total"]
+        pct = round(right / total * 100) if total else 0
+        db.ex("UPDATE drill_runs SET finished_at=now(), correct_cnt=%s, pct=%s WHERE id=%s",
+              (right, pct, run["id"]))
+        run = {**run, "correct_cnt": right, "pct": pct}
+    return {"pct": run["pct"], "right": run["correct_cnt"], "total": run["total"],
+            "delta": _drill_delta(u["id"], run)}
+
+@app.get("/api/results")
+def my_results(request: Request):
+    """«Мои результаты»: история тестов (тренировки и экзамены) и точность ответов по темам."""
+    u = me(request)
+    dirs = {d["code"]: d["title"] for d in db.q("SELECT code,title FROM directions")}
+    courses = {c["code"]: c["title"] for c in db.q("SELECT code,title FROM courses")}
+    hist = []
+    for r in db.q("""SELECT d.*, (SELECT count(*) FROM drill_answers x WHERE x.run_id=d.id) AS answered,
+                            (SELECT count(*) FROM drill_answers x WHERE x.run_id=d.id AND x.is_right) AS right_now
+                     FROM drill_runs d WHERE d.user_id=%s ORDER BY d.started_at""", (u["id"],)):
+        if not r["finished_at"] and not r["answered"]:
+            continue   # тест открыли и ничего не ответили — в историю не попадает
+        fin = bool(r["finished_at"])
+        hist.append({"kind": "drill", "id": r["id"], "at": (r["finished_at"] or r["started_at"]).isoformat(),
+                     "scope": courses.get(r["course_code"]) or dirs.get(r["direction_code"]) or "Все направления",
+                     "key": f"d|{r['direction_code']}|{r['course_code']}|{r['level']}",
+                     "level": r["level"], "total": r["total"], "answered": r["answered"],
+                     "right": r["correct_cnt"] if fin else r["right_now"],
+                     "pct": r["pct"] if fin else None, "finished": fin, "passed": None})
+    for a in db.q("""SELECT id, course_code, finished_at, total, correct_cnt, pct, passed FROM attempts
+                     WHERE user_id=%s AND finished_at IS NOT NULL ORDER BY finished_at""", (u["id"],)):
+        hist.append({"kind": "exam", "id": a["id"], "at": a["finished_at"].isoformat(),
+                     "scope": courses.get(a["course_code"]) or a["course_code"], "key": f"e|{a['course_code']}",
+                     "level": None, "total": a["total"], "answered": a["total"], "right": a["correct_cnt"],
+                     "pct": a["pct"], "finished": True, "passed": a["passed"]})
+    hist.sort(key=lambda h: h["at"])
+    last = {}
+    for h in hist:   # прирост к предыдущему завершённому тесту с теми же условиями
+        h["delta"] = None
+        if h["finished"]:
+            if h["key"] in last:
+                h["delta"] = h["pct"] - last[h["key"]]
+            last[h["key"]] = h["pct"]
+        del h["key"]
+    hist.reverse()
+    # точность по темам: ответы тренировок и завершённых экзаменов
+    ans = db.q("""SELECT q.lesson_code, l.title AS lesson_title, l.course_code, s.is_right, s.at
+                  FROM (SELECT x.question_code, x.is_right, x.answered_at AS at
+                          FROM drill_answers x JOIN drill_runs d ON d.id=x.run_id WHERE d.user_id=%s
+                        UNION ALL
+                        SELECT x.question_code, x.is_right, x.answered_at
+                          FROM attempt_answers x JOIN attempts a ON a.id=x.attempt_id
+                         WHERE a.user_id=%s AND a.finished_at IS NOT NULL) s
+                  JOIN questions q ON q.code=s.question_code JOIN lessons l ON l.code=q.lesson_code
+                  ORDER BY s.at""", (u["id"], u["id"]))
+    topics = {}
+    for a in ans:
+        t = topics.setdefault(a["lesson_code"], {"lesson": a["lesson_code"], "title": a["lesson_title"],
+                              "course": courses.get(a["course_code"]) or a["course_code"], "n": 0, "right": 0, "tail": []})
+        t["n"] += 1
+        t["right"] += 1 if a["is_right"] else 0
+        t["tail"].append(bool(a["is_right"]))
+        t["at"] = a["at"].isoformat()
+    topic_list = []
+    for t in topics.values():
+        tail = t.pop("tail")
+        t["pct"] = round(t["right"] / t["n"] * 100)
+        # динамика: последние 10 ответов против всех предыдущих (только когда есть что сравнивать)
+        t["recent_pct"] = round(sum(tail[-10:]) / len(tail[-10:]) * 100) if len(tail) > 10 else None
+        t["before_pct"] = round(sum(tail[:-10]) / len(tail[:-10]) * 100) if len(tail) > 10 else None
+        topic_list.append(t)
+    topic_list.sort(key=lambda t: (t["pct"], -t["n"]))
+    fin = [h for h in hist if h["finished"]]
+    return {"history": hist[:200], "topics": topic_list,
+            "summary": {"tests": len(fin), "questions": len(ans),
+                        "avg_pct": round(sum(h["pct"] for h in fin) / len(fin)) if fin else None}}
 
 @app.post("/api/corrective/done")
 def corrective_done(request: Request, data: dict = Body(...)):

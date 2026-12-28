@@ -43,11 +43,11 @@ SERVER = APP.parent
 
 @pytest.fixture
 def db():
-    """Чистая тестовая БД: схемы 1-4, роли и контент прежних 10 курсов, справочники этапов 2-5."""
+    """Чистая тестовая БД: схемы 1-5, роли и контент прежних 10 курсов, справочники этапов 2-5."""
     from app import db as appdb, seed, seed2
     with psycopg.connect(DSN, autocommit=True) as c:
         c.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
-        for n in ("schema.sql", "schema2.sql", "schema3.sql", "schema4.sql"):
+        for n in ("schema.sql", "schema2.sql", "schema3.sql", "schema4.sql", "schema5.sql"):
             c.execute((APP / n).read_text(encoding="utf-8"))
     seed.seed_roles()
     seed.seed_content(str(SERVER / "content.json"))

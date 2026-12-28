@@ -72,6 +72,7 @@ const NAV=[
     {v:'learning',t:'Моё обучение',i:'book-open',bdg:()=>D&&D.counts?D.counts.overdue:0},
     {v:'catalog',t:'Каталог курсов',i:'layout-grid'},
     {v:'drill',t:'Тестирование',i:'clipboard-check'},
+    {v:'results',t:'Мои результаты',i:'chart-no-axes-column'},
     {v:'favorites',t:'Избранное',i:'star'},
     {v:'certs',t:'Сертификаты',i:'award'}]},
   {g:'Ресурсы',items:[{v:'about',t:'База знаний НПА',i:'scale'}]},
@@ -312,7 +313,7 @@ function render(){
   drawNav(); closePops(); if($('#side')) drawerOpen(false);
   const el=$('#app');
   if(SEARCH.trim().length>1){ el.innerHTML=viewSearch(SEARCH.trim()); bind(); return; }
-  const R={dash:viewDash,catalog:viewCatalog,learning:viewLearning,drill:viewDrill,favorites:viewFavorites,
+  const R={dash:viewDash,catalog:viewCatalog,learning:viewLearning,drill:viewDrill,results:viewResults,favorites:viewFavorites,
            chief:viewChief,about:viewAbout,notifs:viewNotifs,admin:viewAdmin,billing:viewBilling,
            region:()=>{AN_TAB='region';return viewAnalytics();},certs:viewCerts,employees:viewEmployees,
            analytics:viewAnalytics,assign:viewAssign,settings:viewSettings,help:viewHelp};
@@ -683,7 +684,7 @@ function drawQ(){
     if(EX.results[it.code])return;
     const pos=+b.dataset.pos, orig=it.map[pos]; EX.answers[it.code]=pos;
     const url=EX.mode==='exam'?'/api/exam/answer':'/api/drill/check';
-    const payload=EX.mode==='exam'?{attempt:EX.attempt,question:it.code,chosen:orig}:{question:it.code,chosen:orig};
+    const payload=EX.mode==='exam'?{attempt:EX.attempt,question:it.code,chosen:orig}:{run:EX.run,question:it.code,chosen:orig};
     try{ EX.results[it.code]=await api(url,payload); }catch(e){ alert(e.message); return; }
     drawQ();});
   $('#btn-next').onclick=()=>{ if(last){ EX.mode==='exam'?finishExam(false):finishDrill(); }
@@ -726,7 +727,8 @@ async function finishExam(byTime){
 function viewDrill(){
   return `<div class="hd"><div class="grow"><div class="eyebrow">Тестирование</div>
       <h2 style="margin-top:6px">Проверка знаний по любым темам</h2>
-      <p class="lead">Раздел не связан с прохождением курсов: соберите тест по нужному направлению и уровню в любой момент. Результат не влияет на статусы и сертификаты.</p></div></div>
+      <p class="lead">Раздел не связан с прохождением курсов: соберите тест по нужному направлению и уровню в любой момент. Результат не влияет на статусы и сертификаты, но сохраняется: историю тестов и прогресс по темам смотрите в разделе «Мои результаты».</p></div>
+      <button class="btn" data-go="results">${ico('chart-no-axes-column')}Мои результаты</button></div>
     <div class="panel panel-pad"><div class="filters">
         <label>Направление<select id="d-dir"><option value="">Все направления</option>
           ${C.directions.map(d=>`<option value="${d.code}">${esc(d.title)}</option>`).join('')}</select></label>
@@ -741,24 +743,71 @@ async function startDrill(){
   const r=await api('/api/drill/start',{direction:$('#d-dir').value,course:$('#d-course').value,
     level:$('#d-level').value,count:+$('#d-count').value});
   if(!r.questions.length){ $('#drill-note').textContent='По этим условиям вопросов не нашлось'; return; }
-  EX={qs:r.questions,i:0,answers:{},results:{},mode:'drill'};
+  EX={qs:r.questions,i:0,answers:{},results:{},mode:'drill',run:r.run};
   history.pushState({v:VIEW,ex:1},''); drawQ();
 }
-function finishDrill(){
+async function finishDrill(){
   const total=EX.qs.length, right=Object.values(EX.results).filter(r=>r.right).length;
-  const pct=Math.round(right/total*100);
   const wrong=EX.qs.filter(q=>EX.results[q.code]&&!EX.results[q.code].right);
+  let pct=Math.round(right/total*100), delta=null, saved=false;
+  if(EX.run){ try{ const s=await api('/api/drill/finish',{run:EX.run}); pct=s.pct; delta=s.delta; saved=true; }
+    catch(e){ if(e.message==='unauth') return; } }
   $('#app').innerHTML=`<div class="hd"><div class="grow"><div class="eyebrow">Тренировка завершена</div>
       <h2 style="margin-top:6px">${pct}% верных ответов</h2>
-      <p class="lead">Это тренировка: на статусы курсов и сертификаты результат не влияет.</p></div></div>
+      <p class="lead">${saved?'Результат сохранён в разделе «Мои результаты». ':'<b>Не удалось сохранить результат на сервере</b> — проверьте соединение и пройдите тест ещё раз. '}На статусы курсов и сертификаты тренировка не влияет.</p></div></div>
     <div class="grid-2"><div class="stat ${pct>=80?'pass':''}"><div class="v">${pct}%</div><div class="l">Результат</div></div>
-      <div class="stat"><div class="v">${right}<span style="font-size:18px;color:var(--ink-3)"> / ${total}</span></div><div class="l">Верных ответов</div></div></div>
+      <div class="stat"><div class="v">${right}<span style="font-size:18px;color:var(--ink-3)"> / ${total}</span></div><div class="l">Верных ответов</div></div>
+      ${delta===null?'':`<div class="stat"><div class="v" style="color:var(--${delta>=0?'good':'crit'})">${delta>=0?'+':''}${delta}</div><div class="l">Прирост к прошлому такому же тесту, п.п.</div></div>`}</div>
     ${wrong.length?`<div class="panel panel-pad"><div class="eyebrow">Темы, где были ошибки</div>
       <ul class="calist" style="margin-top:12px">${[...new Set(wrong.map(w=>w.lesson))].map(code=>{const l=lessonById(code);
         return `<li><div style="flex:1"><div class="n">${esc(l?l.title:code)}</div></div>
           <button class="btn sm" data-lesson="${code}">Открыть тему</button></li>`;}).join('')}</ul></div>`:''}
-    <div class="row"><button class="btn primary" data-go="drill">Собрать ещё тест</button></div>`;
+    <div class="row"><button class="btn primary" data-go="drill">Собрать ещё тест</button>
+      <button class="btn" data-go="results">Мои результаты</button></div>`;
   EX=null; bind(); scrollTop();
+}
+
+/* ===== «Мои результаты»: история тестов и прогресс по темам ===== */
+function viewResults(){
+  return hdr('Тестирование','Мои результаты',
+    'История ваших тестов и точность ответов по темам: тренировки из раздела «Тестирование» и экзамены по курсам. Темы с самой низкой точностью — вверху, их стоит повторить.')
+    +'<div id="res-box"><p class="note">Загрузка…</p></div>';
+}
+async function loadResults(){
+  let r; try{ r=await api('/api/results'); }
+  catch(e){ if(e.message!=='unauth'&&$('#res-box')) $('#res-box').innerHTML='<div class="panel panel-pad"><p class="note">Не удалось загрузить результаты. Обновите страницу.</p></div>'; return; }
+  const box=$('#res-box'); if(!box||VIEW.name!=='results') return;
+  box.dataset.loaded='1';
+  const when=s=>new Date(s).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const dlt=d=>d===null||d===undefined?'—':`<span class="delta ${d>=0?'up':'down'}">${d>=0?'+':''}${d}</span>`;
+  const bar=p=>`<div class="meter" style="min-width:90px"><i style="width:${p}%"></i></div>`;
+  if(!r.history.length&&!r.topics.length){
+    box.innerHTML=`<div class="panel panel-pad"><p class="note">Пока нет результатов. Пройдите тест в разделе «Тестирование» или сдайте экзамен по курсу — результаты появятся здесь.</p>
+      <div class="row" style="margin-top:12px"><button class="btn sm primary" data-go="drill">Пройти тест</button></div></div>`; bind(); return; }
+  const s=r.summary;
+  box.innerHTML=`<div class="grid-2">
+      <div class="stat"><div class="v">${s.tests}</div><div class="l">Завершённых тестов</div></div>
+      <div class="stat"><div class="v">${s.avg_pct===null?'—':s.avg_pct+'%'}</div><div class="l">Средний результат</div></div>
+      <div class="stat"><div class="v">${s.questions}</div><div class="l">Вопросов отвечено</div></div></div>
+    ${r.topics.length?`<h3 style="margin:22px 0 10px">Прогресс по темам</h3>
+    <div class="tblwrap"><table><thead><tr><th>Тема</th><th>Ответов</th><th>Верно</th><th>Точность</th><th>Динамика</th><th></th></tr></thead>
+      <tbody>${r.topics.map(t=>`<tr>
+        <td><b>${esc(t.title)}</b><div class="note">${esc(t.course)}</div></td>
+        <td class="num">${t.n}</td><td class="num">${t.right}</td>
+        <td><div class="row" style="gap:8px"><span class="num">${t.pct}%</span>${bar(t.pct)}</div></td>
+        <td class="note">${t.recent_pct===null?'мало данных':`${t.before_pct}% → ${t.recent_pct}%`}</td>
+        <td><button class="btn sm" data-lesson="${esc(t.lesson)}">Открыть тему</button></td></tr>`).join('')}</tbody></table></div>
+    <p class="note" style="margin-top:8px">Динамика: точность по всем прежним ответам → по последним 10 ответам (показывается, когда ответов больше десяти).</p>`:''}
+    <h3 style="margin:22px 0 10px">История тестов</h3>
+    <div class="tblwrap"><table><thead><tr><th>Дата</th><th>Тип</th><th>Область</th><th>Вопросов</th><th>Результат</th><th>Прирост</th></tr></thead>
+      <tbody>${r.history.map(h=>`<tr>
+        <td class="num">${when(h.at)}</td>
+        <td><span class="chip ${h.kind==='exam'?(h.passed?'done':'warn'):'open'}">${h.kind==='exam'?'Экзамен':'Тренировка'}</span></td>
+        <td>${esc(h.scope)}${h.level?`<div class="note">${LEVELS[h.level]||''}</div>`:''}</td>
+        <td class="num">${h.finished?h.total:`${h.answered} из ${h.total}`}</td>
+        <td class="num">${h.finished?`${h.pct}% <span class="note">(${h.right} из ${h.total})</span>`:'<span class="note">не завершён</span>'}</td>
+        <td class="num">${dlt(h.delta)}</td></tr>`).join('')}</tbody></table></div>`;
+  bind();
 }
 
 /* ===== поиск: общий источник для подсказок в шапке и страницы результатов ===== */
@@ -1407,6 +1456,7 @@ function bind(){
       cs.map(c=>`<option value="${c.code}">${esc(c.title)}</option>`).join('');};
   const ra=$('#btn-readall');
   if(ra) ra.onclick=async()=>{ await api('/api/notifications/read',{}); await refresh(); render(); };
+  if(VIEW.name==='results'&&$('#res-box')&&$('#res-box').dataset.loaded!=='1') loadResults();   // loadResults ставит loaded=1 до bind(), иначе вызовы зациклятся
   if(VIEW.name==='chief') loadChief();
   if(VIEW.name==='employees') loadEmployees();
   if(VIEW.name==='analytics'||VIEW.name==='region') loadAnalytics();
