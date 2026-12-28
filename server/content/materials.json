@@ -72,5 +72,113 @@
     "mime": "image/webp",
     "required": false,
     "sort": 31
+  },
+  {
+    "lesson": "K01.1.1",
+    "kind": "slides",
+    "title": "Презентация «Организация здравоохранения в РК», часть 1: Основы ПМСП и связи с другими актами (Приказы № 49, № ҚР ДСМ-117/2020)",
+    "url": "deck:organizaciya-zdravoohraneniya-rk-chast-1",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "K01.1.1",
+    "kind": "slides",
+    "title": "Презентация «Организация здравоохранения в РК», часть 2: Структура организаций ПМСП (Приказы № 49, № ҚР ДСМ-117/2020)",
+    "url": "deck:organizaciya-zdravoohraneniya-rk-chast-2",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 31
+  },
+  {
+    "lesson": "K01.1.1",
+    "kind": "slides",
+    "title": "Презентация «Организация здравоохранения в РК», часть 3: Приложения 2 и 3: кабинеты и штаты (Приказы № 49, № ҚР ДСМ-117/2020)",
+    "url": "deck:organizaciya-zdravoohraneniya-rk-chast-3",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 32
+  },
+  {
+    "lesson": "K01.1.1",
+    "kind": "slides",
+    "title": "Презентация «Организация здравоохранения в РК», часть 4: Приложение 4 и Номенклатура организаций (Приказы № 49, № ҚР ДСМ-117/2020)",
+    "url": "deck:organizaciya-zdravoohraneniya-rk-chast-4",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 33
+  },
+  {
+    "lesson": "K01.1.2",
+    "kind": "slides",
+    "title": "Презентация «Первичная медико-санитарная помощь», часть 1: Основы ПМСП: понятия, принципы, объём (Приказы № 49, № ҚР ДСМ-90)",
+    "url": "deck:pervichnaya-mediko-sanitarnaya-pomosch-chast-1",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "K01.1.2",
+    "kind": "slides",
+    "title": "Презентация «Первичная медико-санитарная помощь», часть 2: Лечение, помощь на дому, профилактика и наблюдение (Приказы № 49, № ҚР ДСМ-90)",
+    "url": "deck:pervichnaya-mediko-sanitarnaya-pomosch-chast-2",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 31
+  },
+  {
+    "lesson": "K01.1.2",
+    "kind": "slides",
+    "title": "Презентация «Первичная медико-санитарная помощь», часть 3: Государственные услуги и приложения к актам (Приказы № 49, № ҚР ДСМ-90)",
+    "url": "deck:pervichnaya-mediko-sanitarnaya-pomosch-chast-3",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 32
+  },
+  {
+    "lesson": "K01.1.2",
+    "kind": "slides",
+    "title": "Презентация «Первичная медико-санитарная помощь», часть 4: Справочник, практика и проверка (Приказы № 49, № ҚР ДСМ-90)",
+    "url": "deck:pervichnaya-mediko-sanitarnaya-pomosch-chast-4",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 33
+  },
+  {
+    "lesson": "K01.1.4",
+    "kind": "slides",
+    "title": "Презентация «Участковая служба», часть 1: Участок, специалисты и запись на приём (Приказ № 49)",
+    "url": "deck:uchastkovaya-sluzhba-chast-1",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 30
+  },
+  {
+    "lesson": "K01.1.4",
+    "kind": "slides",
+    "title": "Презентация «Участковая служба», часть 2: Потоки пациентов, сестринский приём и патронаж (Приказ № 49)",
+    "url": "deck:uchastkovaya-sluzhba-chast-2",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 31
+  },
+  {
+    "lesson": "K01.1.4",
+    "kind": "slides",
+    "title": "Презентация «Участковая служба», часть 3: Приём врача и командная работа (Приказ № 49)",
+    "url": "deck:uchastkovaya-sluzhba-chast-3",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 32
+  },
+  {
+    "lesson": "K01.1.4",
+    "kind": "slides",
+    "title": "Презентация «Участковая служба», часть 4: Справочник, практика и проверка (Приказ № 49)",
+    "url": "deck:uchastkovaya-sluzhba-chast-4",
+    "mime": "image/webp",
+    "required": false,
+    "sort": 33
   }
 ]
